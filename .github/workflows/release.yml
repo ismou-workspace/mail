@@ -1,0 +1,97 @@
+name: Release
+
+# A version tag (v0.2.0, the version of ismou-app.json and contracts/package.json) releases the app:
+# its marketplace bundle on a GitHub release, named by ismou-app.json on main (the repository's
+# address is its marketplace entry), its entity types on npm, its image on ghcr.io.
+on:
+  push:
+    tags: ["v*"]
+  # A tag pushed with GITHUB_TOKEN triggers no workflow: sdk-refresh.yml, which tags a refresh of
+  # the platform's packages that way, calls this one with its tag.
+  workflow_call:
+    inputs:
+      tag:
+        description: The version tag to release (v0.7.1)
+        type: string
+        required: true
+      refresh:
+        description: A refresh of the platform's packages, whose entity types are unchanged
+        type: boolean
+        default: false
+
+env:
+  # The tag released: the one pushed, or the one the calling workflow made.
+  TAG: ${{ inputs.tag || github.ref_name }}
+
+permissions:
+  contents: write
+  packages: write
+  id-token: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      # A SHA-256 repository, which actions/checkout can't fetch: git checks it out itself.
+      - name: Check out
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin "refs/tags/$TAG"
+          git checkout --quiet FETCH_HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      - run: pnpm install --frozen-lockfile
+      - name: Check the tag names the app's version
+        run: |
+          version="${TAG#v}"
+          test "$(node -p "require('./ismou-app.json').version")" = "$version" || { echo "ismou-app.json is not $version"; exit 1; }
+          test "$(node -p "require('./contracts/package.json').version")" = "$version" || { echo "contracts/package.json is not $version"; exit 1; }
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      - name: Pack the marketplace bundle
+        run: pnpm --filter @ismou-workspace/mail-api exec ismou-pack-app .. ../dist --bundle-base "https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/"
+      - name: Publish the bundle on a GitHub release
+        run: gh release create "$TAG" dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "Mail ${TAG#v}" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # The entity types it provides, for the apps using them: npm trusted publishing, no token.
+      # npm trusts the workflow that started the run: called by sdk-refresh.yml, this one can't
+      # publish, and needn't (a refresh changes no entity type; their last version stays).
+      - if: ${{ !inputs.refresh }}
+        run: pnpm --filter @ismou-workspace/mail-contracts exec pnpm pack --pack-destination "$RUNNER_TEMP/contracts"
+      - if: ${{ !inputs.refresh }}
+        run: npm publish "$RUNNER_TEMP"/contracts/*.tgz --access public
+      - name: Name the bundle in ismou-app.json on main
+        run: |
+          cp dist/ismou-app.json "$RUNNER_TEMP/ismou-app.json"
+          git fetch origin main
+          git checkout main
+          cp "$RUNNER_TEMP/ismou-app.json" ismou-app.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Name the bundle of $TAG"
+          git push origin main
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v6
+        with:
+          # The checkout above: Docker can't fetch a SHA-256 repository either.
+          context: .
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository }}:${{ env.TAG }}
+            ghcr.io/${{ github.repository }}:latest

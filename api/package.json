@@ -1,0 +1,37 @@
+{
+  "name": "@ismou-workspace/mail-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --env-file=.env.development --watch --import tsx src/main.ts | pino-pretty",
+    "build": "ismou-bundle-server src/main.ts dist/server.mjs --external better-sqlite3 --external sharp",
+    "package": "ismou-pack-app .. ../dist",
+    "start": "node --enable-source-maps dist/server.mjs",
+    "db:generate": "drizzle-kit generate",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ismou-workspace/app-server": "catalog:",
+    "@ismou-workspace/mail-contracts": "workspace:^",
+    "@ismou-workspace/contracts": "catalog:",
+    "@ismou-workspace/server-kit": "catalog:",
+    "better-sqlite3": "catalog:",
+    "drizzle-orm": "catalog:",
+    "hono": "catalog:",
+    "sharp": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ismou-workspace/test-kit": "catalog:",
+    "@ismou-workspace/tsconfig": "catalog:",
+    "@ismou-workspace/ui": "catalog:",
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "pino-pretty": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

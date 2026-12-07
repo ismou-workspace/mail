@@ -1,0 +1,24 @@
+{
+  "name": "@ismou-workspace/mail-repository",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.16.0",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "dev": "pnpm --parallel --recursive --if-present dev",
+    "build": "pnpm --recursive --if-present build",
+    "typecheck": "pnpm --recursive --if-present typecheck",
+    "test": "pnpm --recursive --if-present test",
+    "lint": "biome check .",
+    "format": "biome check --write .",
+    "start": "pnpm --filter @ismou-workspace/mail-api start",
+    "package": "pnpm --filter @ismou-workspace/mail-api run package"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

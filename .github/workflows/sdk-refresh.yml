@@ -1,0 +1,142 @@
+name: Refresh the platform's packages
+
+# Takes the platform's packages (`@ismou-workspace/*`) released within the ranges of
+# pnpm-workspace.yaml's catalog (`^0.5.0` takes `0.5.1`), then releases the result as a patch
+# version: a fix of the design system reaches every app with no hand on them.
+#
+# - It never crosses a range: a release out of it (`0.6.0`) may break the build, so taking it is
+#   a deliberate edit of the catalog, by hand.
+# - Nothing newer: it stops after one cheap look at npm, before installing anything.
+# - It pushes its commit and tag with GITHUB_TOKEN, and a tag pushed that way triggers no
+#   workflow: it calls release.yml itself, which builds and publishes the app's bundle, its entity types and its image.
+# Cores with automatic updates on (Admin › Marketplace) install such a patch release by
+# themselves within minutes; others offer it as an update.
+#
+# GitHub stops the schedules of a repository without activity for 60 days: run it by hand
+# (Actions › Refresh the platform's packages › Run workflow) to start them again.
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sdk-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.release.outputs.tag }}
+    steps:
+      # A SHA-256 repository, which actions/checkout can't fetch: git checks it out itself.
+      - name: Check out main
+        run: |
+          git init --quiet --object-format=sha256 .
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git fetch --quiet --depth 1 origin main
+          git checkout --quiet -B main FETCH_HEAD
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
+      # For each package of the catalog, the highest version npm has within its range: is it
+      # one the lockfile holds?
+      - name: Look for releases within the ranges
+        id: newer
+        run: |
+          node --input-type=module >> "$GITHUB_OUTPUT" <<'SCRIPT'
+          import { execFileSync } from 'node:child_process';
+          import { readFileSync } from 'node:fs';
+          const workspace = readFileSync('pnpm-workspace.yaml', 'utf8');
+          const lockfile = readFileSync('pnpm-lock.yaml', 'utf8');
+          const escape = (text) => text.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+          const release = /^\d+\.\d+\.\d+$/;
+          const compare = (a, b) => {
+            const [x, y] = [a, b].map((version) => version.split('.').map(Number));
+            return x[0] - y[0] || x[1] - y[1] || x[2] - y[2];
+          };
+          const newer = [];
+          for (const [, name, range] of workspace.matchAll(
+            /^\s+"?(@ismou-workspace\/[\w.-]+)"?:\s*"?([^"\s]+)"?\s*$/gm,
+          )) {
+            // A version range of npm only (not a `workspace:` nor `file:` one).
+            if (!/^[\^~]?\d/.test(range)) continue;
+            const out = execFileSync('npm', ['view', `${name}@${range}`, 'version', '--json'], {
+              encoding: 'utf8',
+            }).trim();
+            if (!out) continue;
+            const best = [JSON.parse(out)].flat().filter((v) => release.test(v)).sort(compare).at(-1);
+            if (!best) continue;
+            const locked = new RegExp(`^  '${escape(name)}@${escape(best)}[(':]`, 'm');
+            if (!locked.test(lockfile)) newer.push(`${name.replace('@ismou-workspace/', '')}@${best}`);
+          }
+          console.log(`packages=${newer.join(' ')}`);
+          SCRIPT
+      - if: steps.newer.outputs.packages != ''
+        run: pnpm install --frozen-lockfile
+      - name: Take them
+        id: update
+        if: steps.newer.outputs.packages != ''
+        run: |
+          pnpm update --recursive "@ismou-workspace/*"
+          # The marketplace shows the repository's icon: the design system's mark, maybe redrawn.
+          cp "$(node -p "require.resolve('@ismou-workspace/ui/favicons/mail.svg', { paths: ['api'] })")" icon.svg
+          if [ -n "$(git status --porcelain)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm lint
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm typecheck
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm test
+      - if: steps.update.outputs.changed == 'true'
+        run: pnpm build
+      # The next patch version in `ismou-app.json` and `contracts/package.json`, committed and tagged on main.
+      - name: Raise the patch version, commit and tag
+        id: release
+        if: steps.update.outputs.changed == 'true'
+        run: |
+          version=$(node --input-type=module <<'SCRIPT'
+          import { readFileSync, writeFileSync } from 'node:fs';
+          const files = ['ismou-app.json','contracts/package.json'];
+          const current = JSON.parse(readFileSync(files[0], 'utf8')).version;
+          const [major, minor, patch] = current.split('.').map(Number);
+          const version = `${major}.${minor}.${patch + 1}`;
+          for (const file of files) {
+            const manifest = JSON.parse(readFileSync(file, 'utf8'));
+            manifest.version = version;
+            writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`);
+          }
+          console.log(version);
+          SCRIPT
+          )
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --quiet -am "Refresh the platform's packages (${PACKAGES// /, })"
+          git tag "v$version"
+          git push --atomic --quiet origin main "refs/tags/v$version"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+        env:
+          PACKAGES: ${{ steps.newer.outputs.packages }}
+
+  release:
+    needs: refresh
+    if: needs.refresh.outputs.tag != ''
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.refresh.outputs.tag }}
+      refresh: true
+    secrets: inherit
+    permissions:
+      contents: write
+      packages: write
+      id-token: write

@@ -1,0 +1,64 @@
+packages:
+  - api
+  - web
+  - contracts
+
+catalog:
+  "@ismou-workspace/app-react": ^0.5.0
+  "@ismou-workspace/app-server": ^0.5.2
+  "@ismou-workspace/contracts": ^0.5.1
+  "@ismou-workspace/server-kit": ^0.5.1
+  "@ismou-workspace/test-kit": ^0.5.0
+  "@ismou-workspace/translations": ^0.5.2
+  "@ismou-workspace/tsconfig": ^0.5.0
+  "@ismou-workspace/ui": ^0.5.1
+  "@ismou-workspace/web-kit": ^0.5.0
+  "@biomejs/biome": 2.6.9
+  "@phosphor-icons/react": 2.1.10
+  "@tailwindcss/vite": 4.3.5
+  "@tanstack/react-query": 5.108.4
+  "@testing-library/react": 16.3.3
+  "@types/node": 26.6.11
+  "@types/react": 19.3.3
+  "@types/react-dom": 19.3.0
+  "@vitejs/plugin-react": 6.3.1
+  better-sqlite3: 13.2.0
+  drizzle-kit: 0.31.11
+  drizzle-orm: 0.45.4
+  hono: 4.13.23
+  jsdom: 31.0.1
+  pino-pretty: 13.2.0
+  react: 19.3.1
+  react-dom: 19.3.1
+  react-router: 8.5.3
+  sharp: 0.35.6
+  tailwindcss: 4.3.5
+  tsx: 4.23.15
+  typescript: 7.0.2
+  use-debounce: 10.1.1
+  vite: 8.4.1
+  vitest: 5.1.2
+  zod: 4.6.7
+  "@types/html-to-text": 9.0.4
+  dompurify: 3.5.1
+  html-to-text: 10.0.1
+  imapflow: 2.12.2
+  ipaddr.js: 2.5.0
+  mailauth: 8.2.0
+  mailparser: 3.15.2
+  nodemailer: 10.6.4
+  selfsigned: 5.5.0
+  smtp-server: 3.21.9
+  tldts: 7.6.6
+
+allowBuilds:
+  better-sqlite3: true
+  esbuild: true
+  sharp: true
+
+minimumReleaseAgeExclude:
+  # The platform's own packages: used as soon as they are released.
+  - "@ismou-workspace/*"
+  - "tailwind-merge@3.7.3"
+  - "@vitejs/plugin-react@6.3.1"
+  - "vite@8.4.1"
