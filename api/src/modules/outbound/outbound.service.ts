@@ -9,12 +9,12 @@ import type { MailDatabase } from '../../database/mail-database';
 import { type DnsResolver, mailauthResolver, normalizeName, orNone } from '../dns/dns-resolver';
 import type { DomainService } from '../domains/domain.service';
 import { domainOf } from '../mailboxes/mailbox.service';
-import type { MessageStore } from '../store/message-store';
 import type { ServerSettingsService } from '../settings/server-settings.service';
+import type { MessageStore } from '../store/message-store';
 import { signMessage } from './dkim';
 import { deliveryNotice } from './notices';
 import { outboundQueue, outboundRecipients, sendCounts } from './queue.entity';
-import { type SmtpResult, SmtpError, type SmtpTarget, smtpSend } from './smtp-client';
+import { SmtpError, type SmtpResult, type SmtpTarget, smtpSend } from './smtp-client';
 
 const MINUTE_MS = 60 * 1000;
 /** Waits between attempts: doubling up to 8 hours. */
@@ -33,7 +33,11 @@ type QueueRow = typeof outboundQueue.$inferSelect;
 type RecipientRow = typeof outboundRecipients.$inferSelect;
 type MtaStsPolicy = Awaited<ReturnType<typeof getPolicy>>['policy'];
 
-export type SmtpSender = (target: SmtpTarget, envelope: { from: string; to: string[] }, raw: Buffer) => Promise<SmtpResult>;
+export type SmtpSender = (
+  target: SmtpTarget,
+  envelope: { from: string; to: string[] },
+  raw: Buffer,
+) => Promise<SmtpResult>;
 
 export interface OutboundServiceOptions {
   database: MailDatabase;
@@ -47,7 +51,10 @@ export interface OutboundServiceOptions {
   logger?: Logger;
   smtp?: SmtpSender;
   /** MTA-STS policies (tests answer without the network). */
-  mtaStsPolicy?: (domain: string, known: MtaStsPolicy | null) => Promise<Awaited<ReturnType<typeof getPolicy>>>;
+  mtaStsPolicy?: (
+    domain: string,
+    known: MtaStsPolicy | null,
+  ) => Promise<Awaited<ReturnType<typeof getPolicy>>>;
   now?: () => Date;
 }
 
@@ -78,7 +85,11 @@ export function createOutboundService({
   const storeKey = (id: string) => `q-${id}`;
 
   function recipientsOf(queueId: string): RecipientRow[] {
-    return database.select().from(outboundRecipients).where(eq(outboundRecipients.queueId, queueId)).all();
+    return database
+      .select()
+      .from(outboundRecipients)
+      .where(eq(outboundRecipients.queueId, queueId))
+      .all();
   }
 
   async function policyOf(domain: string): Promise<MtaStsPolicy | null> {
@@ -87,7 +98,10 @@ export function createOutboundService({
     try {
       const result = mtaStsPolicy
         ? await mtaStsPolicy(domain, cached?.policy ?? null)
-        : await getPolicy(domain, cached?.policy ?? null, { resolver: mailauthResolver(dns), timeout: 20_000 });
+        : await getPolicy(domain, cached?.policy ?? null, {
+            resolver: mailauthResolver(dns),
+            timeout: 20_000,
+          });
       if (result.status === 'not_found' || result.status === 'errored') {
         // A policy once found keeps applying while it can't be read again (RFC 8461 5.1).
         return result.status === 'errored' ? (cached?.policy ?? null) : null;
@@ -199,9 +213,18 @@ export function createOutboundService({
     return all('deferred', lastError);
   }
 
-  async function deliverThroughRelay(recipients: string[], envelopeFrom: string, raw: Buffer): Promise<Outcome[]> {
+  async function deliverThroughRelay(
+    recipients: string[],
+    envelopeFrom: string,
+    raw: Buffer,
+  ): Promise<Outcome[]> {
     const relay = settings.get().relay;
-    if (!relay) return recipients.map((address) => ({ address, state: 'deferred', error: 'No relay is set.' }));
+    if (!relay)
+      return recipients.map((address) => ({
+        address,
+        state: 'deferred',
+        error: 'No relay is set.',
+      }));
     try {
       const result = await smtp(
         {
@@ -209,7 +232,10 @@ export function createOutboundService({
           port: relay.port,
           security: relay.security,
           name: settings.hostname(),
-          auth: relay.username && relay.password ? { user: relay.username, pass: relay.password } : undefined,
+          auth:
+            relay.username && relay.password
+              ? { user: relay.username, pass: relay.password }
+              : undefined,
           requireTls: relay.security !== 'none',
         },
         { from: envelopeFrom, to: recipients },
@@ -226,7 +252,12 @@ export function createOutboundService({
     }
   }
 
-  async function tellSender(item: QueueRow, kind: 'failed' | 'delayed', recipients: RecipientRow[], raw: Buffer) {
+  async function tellSender(
+    item: QueueRow,
+    kind: 'failed' | 'delayed',
+    recipients: RecipientRow[],
+    raw: Buffer,
+  ) {
     try {
       const notice = await deliveryNotice({
         kind,
@@ -265,7 +296,9 @@ export function createOutboundService({
 
   async function attempt(item: QueueRow): Promise<void> {
     const at = now();
-    const waiting = recipientsOf(item.id).filter((entry) => entry.state === 'pending' || entry.state === 'deferred');
+    const waiting = recipientsOf(item.id).filter(
+      (entry) => entry.state === 'pending' || entry.state === 'deferred',
+    );
     let raw: Buffer | undefined;
     try {
       raw = await store.read(storeKey(item.id));
@@ -273,7 +306,8 @@ export function createOutboundService({
       raw = undefined;
     }
     if (!raw) {
-      for (const entry of waiting) setRecipient(item.id, entry.address, 'failed', 'The message was lost.');
+      for (const entry of waiting)
+        setRecipient(item.id, entry.address, 'failed', 'The message was lost.');
       await finish(item, undefined);
       return;
     }
@@ -281,7 +315,13 @@ export function createOutboundService({
     if (waiting.length > 0 && !expired) {
       const outcomes: Outcome[] = [];
       if (settings.get().outbound === 'relay') {
-        outcomes.push(...(await deliverThroughRelay(waiting.map((entry) => entry.address), item.envelopeFrom, raw)));
+        outcomes.push(
+          ...(await deliverThroughRelay(
+            waiting.map((entry) => entry.address),
+            item.envelopeFrom,
+            raw,
+          )),
+        );
       } else {
         const byDomain = new Map<string, string[]>();
         for (const entry of waiting) {
@@ -292,12 +332,20 @@ export function createOutboundService({
           outcomes.push(...(await deliverToDomain(domain, recipients, item.envelopeFrom, raw)));
         }
       }
-      for (const outcome of outcomes) setRecipient(item.id, outcome.address, outcome.state, outcome.error);
+      for (const outcome of outcomes)
+        setRecipient(item.id, outcome.address, outcome.state, outcome.error);
     }
-    const remaining = recipientsOf(item.id).filter((entry) => entry.state === 'pending' || entry.state === 'deferred');
+    const remaining = recipientsOf(item.id).filter(
+      (entry) => entry.state === 'pending' || entry.state === 'deferred',
+    );
     if (remaining.length > 0 && expired) {
       for (const entry of remaining) {
-        setRecipient(item.id, entry.address, 'failed', `Gave up after five days: ${entry.lastError ?? 'no answer'}`);
+        setRecipient(
+          item.id,
+          entry.address,
+          'failed',
+          `Gave up after five days: ${entry.lastError ?? 'no answer'}`,
+        );
       }
     }
     if (remaining.length === 0 || expired) {
@@ -305,19 +353,29 @@ export function createOutboundService({
       return;
     }
     const attempts = item.attempts + 1;
-    const delay = RETRY_DELAYS_MS[Math.min(attempts - 1, RETRY_DELAYS_MS.length - 1)] ?? RETRY_DELAYS_MS[0];
+    const delay =
+      RETRY_DELAYS_MS[Math.min(attempts - 1, RETRY_DELAYS_MS.length - 1)] ?? RETRY_DELAYS_MS[0];
     database
       .update(outboundQueue)
       .set({ attempts, nextAttemptAt: new Date(at.getTime() + (delay ?? MINUTE_MS)) })
       .where(eq(outboundQueue.id, item.id))
       .run();
     if (!item.delayNotifiedAt && at.getTime() - item.createdAt.getTime() >= DELAY_NOTICE_MS) {
-      database.update(outboundQueue).set({ delayNotifiedAt: at }).where(eq(outboundQueue.id, item.id)).run();
+      database
+        .update(outboundQueue)
+        .set({ delayNotifiedAt: at })
+        .where(eq(outboundQueue.id, item.id))
+        .run();
       await tellSender(item, 'delayed', remaining, raw);
     }
   }
 
-  function setRecipient(queueId: string, address: string, state: RecipientRow['state'], error: string | null) {
+  function setRecipient(
+    queueId: string,
+    address: string,
+    state: RecipientRow['state'],
+    error: string | null,
+  ) {
     database
       .update(outboundRecipients)
       .set({ state, lastError: error, updatedAt: now() })
@@ -402,7 +460,9 @@ export function createOutboundService({
             createdAt: at,
           })
           .run();
-        for (const address of new Set(input.recipients.map((recipient) => recipient.toLowerCase()))) {
+        for (const address of new Set(
+          input.recipients.map((recipient) => recipient.toLowerCase()),
+        )) {
           database
             .insert(outboundRecipients)
             .values({ queueId: id, address, state: 'pending', lastError: null, updatedAt: at })
@@ -435,7 +495,12 @@ export function createOutboundService({
         ? database
             .select()
             .from(outboundRecipients)
-            .where(inArray(outboundRecipients.queueId, items.map((item) => item.id)))
+            .where(
+              inArray(
+                outboundRecipients.queueId,
+                items.map((item) => item.id),
+              ),
+            )
             .all()
         : [];
       return {
@@ -446,7 +511,11 @@ export function createOutboundService({
           subject: item.subject,
           recipients: recipients
             .filter((entry) => entry.queueId === item.id)
-            .map((entry) => ({ address: entry.address, state: entry.state, lastError: entry.lastError })),
+            .map((entry) => ({
+              address: entry.address,
+              state: entry.state,
+              lastError: entry.lastError,
+            })),
           attempts: item.attempts,
           nextAttemptAt: item.nextAttemptAt?.toISOString() ?? null,
           createdAt: item.createdAt.toISOString(),
@@ -456,15 +525,21 @@ export function createOutboundService({
 
     async retry(id: string): Promise<void> {
       const item = database.select().from(outboundQueue).where(eq(outboundQueue.id, id)).get();
-      if (!item || item.finishedAt) throw new HTTPException(404, { message: 'Nothing waits under this id.' });
-      database.update(outboundQueue).set({ nextAttemptAt: now() }).where(eq(outboundQueue.id, id)).run();
+      if (!item || item.finishedAt)
+        throw new HTTPException(404, { message: 'Nothing waits under this id.' });
+      database
+        .update(outboundQueue)
+        .set({ nextAttemptAt: now() })
+        .where(eq(outboundQueue.id, id))
+        .run();
       await this.kick();
     },
 
     /** Gives up on a message: its waiting recipients fail, its sender gets a bounce. */
     async cancel(id: string): Promise<void> {
       const item = database.select().from(outboundQueue).where(eq(outboundQueue.id, id)).get();
-      if (!item || item.finishedAt) throw new HTTPException(404, { message: 'Nothing waits under this id.' });
+      if (!item || item.finishedAt)
+        throw new HTTPException(404, { message: 'Nothing waits under this id.' });
       for (const entry of recipientsOf(id)) {
         if (entry.state === 'pending' || entry.state === 'deferred') {
           setRecipient(id, entry.address, 'failed', 'An administrator stopped its delivery.');

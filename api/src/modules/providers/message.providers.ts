@@ -1,13 +1,13 @@
 import type { ProviderCall, TypeProvider } from '@ismou-workspace/app-server';
 import { appEndpoint, fillPath, type ProviderEntity } from '@ismou-workspace/contracts';
 import {
+  isEmptyMailSearch,
   MAILBOX_TYPE_ID,
+  MailSendRequestSchema,
   MESSAGE_OPERATIONS,
   MESSAGE_TYPE_ID,
   MessageListParamsSchema,
   MessageUpdateSchema,
-  MailSendRequestSchema,
-  isEmptyMailSearch,
   mailSearchOf,
 } from '@ismou-workspace/mail-contracts';
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
@@ -54,7 +54,10 @@ export function createMessageProviders({
     return {
       id: view.id,
       parentId: view.mailboxId,
-      url: appEndpoint(appUrl, fillPath(MAIL_PAGE_PATHS.message, { providerId: appId, ownerId, messageId: view.id })),
+      url: appEndpoint(
+        appUrl,
+        fillPath(MAIL_PAGE_PATHS.message, { providerId: appId, ownerId, messageId: view.id }),
+      ),
       createdAt: view.createdAt.toISOString(),
       updatedAt: view.updatedAt.toISOString(),
       data: view.data,
@@ -65,7 +68,8 @@ export function createMessageProviders({
   function mailboxOfMessage(call: ProviderCall, id: string): MailboxRow {
     const mailboxId = imapMailboxOf(id) ?? messages.find(id)?.mailboxId;
     const row = mailboxId ? mailboxes.find(mailboxId) : undefined;
-    if (!row || row.ownerId !== call.ownerId) throw new HTTPException(404, { message: 'No such message.' });
+    if (!row || row.ownerId !== call.ownerId)
+      throw new HTTPException(404, { message: 'No such message.' });
     if (call.within) {
       const reached =
         (call.within.type === MAILBOX_TYPE_ID && call.within.id === row.id) ||
@@ -75,7 +79,10 @@ export function createMessageProviders({
     return row;
   }
 
-  async function readMessage(call: ProviderCall, id: string): Promise<{ mailbox: MailboxRow; view: MessageView }> {
+  async function readMessage(
+    call: ProviderCall,
+    id: string,
+  ): Promise<{ mailbox: MailboxRow; view: MessageView }> {
     const mailbox = mailboxOfMessage(call, id);
     const view = await backends.of(mailbox).read(id);
     if (!view) throw new HTTPException(404, { message: 'No such message.' });
@@ -138,7 +145,9 @@ export function createMessageProviders({
       if (!parentId) throw new HTTPException(400, { message: 'A draft is written in a mailbox.' });
       const mailbox = reachMailbox(mailboxes, call, parentId);
       if (!isMultipart(input.contentType)) {
-        throw new HTTPException(415, { message: 'A draft comes as a form: the draft and its files.' });
+        throw new HTTPException(415, {
+          message: 'A draft comes as a form: the draft and its files.',
+        });
       }
       const { draft, files } = await draftOfInput(input);
       return toEntity(await sending().saveDraft(mailbox, draft, files), call.ownerId);
@@ -198,14 +207,19 @@ export function createMessageProviders({
         const content =
           'attachment' in backend && imapMailboxOf(id)
             ? await backend.attachment(id, attachmentId)
-            : await backend.raw(id).then((raw) => (raw ? attachmentOf(raw, attachmentId) : undefined));
+            : await backend
+                .raw(id)
+                .then((raw) => (raw ? attachmentOf(raw, attachmentId) : undefined));
         if (!content) throw new HTTPException(404, { message: 'No such attachment.' });
         const type = content.contentType.toLowerCase();
         const inline = INLINE_TYPES.has(type);
         return new Response(new Uint8Array(content.content), {
           headers: {
             'content-type': inline ? type : 'application/octet-stream',
-            'content-disposition': contentDisposition(inline ? 'inline' : 'attachment', content.name),
+            'content-disposition': contentDisposition(
+              inline ? 'inline' : 'attachment',
+              content.name,
+            ),
             'content-length': String(content.content.length),
             'x-content-type-options': 'nosniff',
             'content-security-policy': "default-src 'none'; sandbox",
@@ -233,7 +247,9 @@ export function createMessageProviders({
         const mailbox = mailboxOfMessage(call, id);
         const { at } = parseOrRefuse(MailSendRequestSchema, await jsonOf(request));
         const result = await sending().send(mailbox, id, call.actorId, at ? new Date(at) : null);
-        return new Response(JSON.stringify(result), { headers: { 'content-type': 'application/json' } });
+        return new Response(JSON.stringify(result), {
+          headers: { 'content-type': 'application/json' },
+        });
       },
     },
   };

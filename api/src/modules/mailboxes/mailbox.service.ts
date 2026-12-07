@@ -18,7 +18,8 @@ export type MailboxRow = typeof mailboxes.$inferSelect;
 /** The addresses every domain must answer at (RFC 5321, RFC 2142): its postmaster's mailbox. */
 const POSTMASTER_LOCAL_PARTS = ['postmaster', 'abuse'];
 
-export const domainOf = (address: string) => address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+export const domainOf = (address: string) =>
+  address.slice(address.lastIndexOf('@') + 1).toLowerCase();
 const localPartOf = (address: string) => address.slice(0, address.lastIndexOf('@')).toLowerCase();
 
 export interface LinkSettings {
@@ -88,7 +89,7 @@ export function createMailboxService({
   /** Refuses an address no verified domain of the platform takes, or one already taken. */
   function claimable(address: string, exceptMailboxId?: string) {
     const domain = domains().findByName(domainOf(address));
-    if (!domain || domain.status !== 'verified') {
+    if (domain?.status !== 'verified') {
       throw new HTTPException(400, {
         message: `${domainOf(address)} is not a verified domain of this server.`,
       });
@@ -211,7 +212,10 @@ export function createMailboxService({
       return row;
     },
 
-    updateHosted(id: string, change: { aliases?: string[]; quotaBytes?: number | null }): MailboxRow {
+    updateHosted(
+      id: string,
+      change: { aliases?: string[]; quotaBytes?: number | null },
+    ): MailboxRow {
       const row = require(id);
       if (row.source !== 'hosted') throw new HTTPException(404, { message: 'No such mailbox.' });
       const aliases = change.aliases?.map((alias) => alias.toLowerCase());
@@ -221,7 +225,9 @@ export function createMailboxService({
       database
         .update(mailboxes)
         .set({
-          ...(aliases ? { aliases: [...new Set(aliases)].filter((alias) => alias !== row.address) } : {}),
+          ...(aliases
+            ? { aliases: [...new Set(aliases)].filter((alias) => alias !== row.address) }
+            : {}),
           ...(change.quotaBytes !== undefined ? { quotaBytes: change.quotaBytes } : {}),
           updatedAt: new Date(),
         })
@@ -265,7 +271,10 @@ export function createMailboxService({
       return row;
     },
 
-    relink(row: MailboxRow, settings: Omit<LinkSettings, 'password'> & { password?: string }): MailboxRow {
+    relink(
+      row: MailboxRow,
+      settings: Omit<LinkSettings, 'password'> & { password?: string },
+    ): MailboxRow {
       database
         .update(mailboxes)
         .set({

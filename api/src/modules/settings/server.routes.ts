@@ -35,12 +35,17 @@ export function createServerRoutes({
       context.header('Cache-Control', 'no-store');
       return context.json(settings.view(listener()) satisfies MailServerSettings);
     })
-    .put(MAIL_API_PATHS.server, requireAdministrator, validate('json', MailServerSettingsInputSchema), async (context) => {
-      await settings.update(context.req.valid('json'));
-      // The listener restarts on the change: let it settle before saying how it went.
-      await new Promise((resolve) => setTimeout(resolve, 50));
-      return context.json(settings.view(listener()) satisfies MailServerSettings);
-    })
+    .put(
+      MAIL_API_PATHS.server,
+      requireAdministrator,
+      validate('json', MailServerSettingsInputSchema),
+      async (context) => {
+        await settings.update(context.req.valid('json'));
+        // The listener restarts on the change: let it settle before saying how it went.
+        await new Promise((resolve) => setTimeout(resolve, 50));
+        return context.json(settings.view(listener()) satisfies MailServerSettings);
+      },
+    )
     .post(MAIL_API_PATHS.serverChecks, requireAdministrator, async (context) => {
       const checks = await checkServer(settings.get(), {
         dns,

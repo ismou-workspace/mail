@@ -39,9 +39,16 @@ export function createAccountRoutes({
     .get(MAIL_API_PATHS.preferences, readMail, (context) =>
       context.json(preferences.get(context.get('current').account.id) satisfies MailPreferences),
     )
-    .put(MAIL_API_PATHS.preferences, readMail, validate('json', MailPreferencesInputSchema), (context) =>
-      context.json(
-        preferences.update(context.get('current').account.id, context.req.valid('json')) satisfies MailPreferences,
-      ),
+    .put(
+      MAIL_API_PATHS.preferences,
+      readMail,
+      validate('json', MailPreferencesInputSchema),
+      (context) =>
+        context.json(
+          preferences.update(
+            context.get('current').account.id,
+            context.req.valid('json'),
+          ) satisfies MailPreferences,
+        ),
     );
 }

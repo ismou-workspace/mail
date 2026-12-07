@@ -35,7 +35,8 @@ COPY --from=build /repo/web/dist ./web
 RUN mkdir /data && chown node:node /data
 USER node
 VOLUME /data
-EXPOSE 8080
+# 2525 receives mail: map the host's port 25 to it.
+EXPOSE 8080 2525
 HEALTHCHECK --interval=30s --timeout=3s \
   CMD node -e "fetch('http://127.0.0.1:' + process.env.PORT + new URL(process.env.PUBLIC_URL).pathname.replace(/\/$/, '') + '/.well-known/ismou/app.json').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"
 CMD ["node", "--enable-source-maps", "dist/server.mjs"]

@@ -17,7 +17,8 @@ export function createImageRoutes({
   const readMail = requirePermissions(typePermission(MAILBOX_TYPE_ID, 'read'));
   return new Hono().get(MAIL_API_PATHS.image, readMail, async (context) => {
     const url = context.req.query('url');
-    if (!url || url.length > 4096) throw new HTTPException(400, { message: 'Which picture: `?url=`.' });
+    if (!url || url.length > 4096)
+      throw new HTTPException(400, { message: 'Which picture: `?url=`.' });
     try {
       const image = await fetchImage(url);
       return context.body(new Uint8Array(image.body), 200, {
@@ -28,7 +29,8 @@ export function createImageRoutes({
         'Content-Disposition': 'inline',
       });
     } catch (error) {
-      if (error instanceof RemoteImageError) throw new HTTPException(502, { message: error.message });
+      if (error instanceof RemoteImageError)
+        throw new HTTPException(502, { message: error.message });
       throw error;
     }
   });

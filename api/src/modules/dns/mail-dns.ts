@@ -28,7 +28,8 @@ export function reverseName(address: string): string {
 }
 
 /** An address's octets (or nibbles) reversed: how DNS blocklists are asked about it. */
-const blocklistLabel = (address: string) => reverseName(address).replace(/\.(in-addr|ip6)\.arpa$/, '');
+const blocklistLabel = (address: string) =>
+  reverseName(address).replace(/\.(in-addr|ip6)\.arpa$/, '');
 
 export interface ReverseDnsCheck {
   /** `ok`: it names the host; `warning`: another name, resolving back; `error`: neither. */
@@ -50,7 +51,9 @@ export async function checkReverseDns(
   const confirmed: string[] = [];
   for (const name of names) {
     const addresses = await orNone(family === 'ipv4' ? dns.a(name) : dns.aaaa(name));
-    if (addresses.some((found) => ipaddr.parse(found).toString() === ipaddr.parse(address).toString())) {
+    if (
+      addresses.some((found) => ipaddr.parse(found).toString() === ipaddr.parse(address).toString())
+    ) {
       confirmed.push(name);
     }
   }

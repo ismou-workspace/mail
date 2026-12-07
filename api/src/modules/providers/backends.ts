@@ -43,7 +43,8 @@ export function createBackends({
       pool,
       drafts: local(row),
       onLinkState: (error) => {
-        if ((mailboxes.find(row.id)?.linkError ?? null) !== error) mailboxes.setLinkError(row.id, error);
+        if ((mailboxes.find(row.id)?.linkError ?? null) !== error)
+          mailboxes.setLinkError(row.id, error);
       },
       unreadCache,
     });

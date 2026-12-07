@@ -1,4 +1,8 @@
-import { type CoreActivityClient, createPlatform, type PlatformConfig } from '@ismou-workspace/app-server';
+import {
+  type CoreActivityClient,
+  createPlatform,
+  type PlatformConfig,
+} from '@ismou-workspace/app-server';
 import { createApiApp, type Logger, type SecretBox } from '@ismou-workspace/server-kit';
 import { appFaviconSvg } from '@ismou-workspace/ui/brand';
 import type { MailDatabase } from './database/mail-database';
@@ -19,7 +23,11 @@ import { createHostedMailboxRoutes } from './modules/mailboxes/hosted-mailbox.ro
 import { createMailboxService } from './modules/mailboxes/mailbox.service';
 import { createMessageRepository } from './modules/messages/message.repository';
 import { createSendingService } from './modules/messages/sending.service';
-import { createOutboundService, type OutboundServiceOptions, type SmtpSender } from './modules/outbound/outbound.service';
+import {
+  createOutboundService,
+  type OutboundServiceOptions,
+  type SmtpSender,
+} from './modules/outbound/outbound.service';
 import { createQueueRoutes } from './modules/outbound/queue.routes';
 import type { smtpCheck } from './modules/outbound/smtp-client';
 import { createAccountRoutes } from './modules/preferences/account.routes';
@@ -27,8 +35,8 @@ import { createPreferencesService } from './modules/preferences/preferences.serv
 import { createBackends } from './modules/providers/backends';
 import { createMailboxProviders } from './modules/providers/mailbox.providers';
 import { createMessageProviders } from './modules/providers/message.providers';
-import type { canConnect } from './modules/settings/server-checks';
 import { createServerRoutes } from './modules/settings/server.routes';
+import type { canConnect } from './modules/settings/server-checks';
 import { createServerSettingsService } from './modules/settings/server-settings.service';
 import { createMessageStore, type MessageStore } from './modules/store/message-store';
 
@@ -64,7 +72,10 @@ export interface MailAppOptions {
 }
 
 /** What `@ismou-workspace/app-server` needs to know about the mail app. */
-export function mailPlatformConfig(config: MailConfig, fetch?: typeof globalThis.fetch): PlatformConfig {
+export function mailPlatformConfig(
+  config: MailConfig,
+  fetch?: typeof globalThis.fetch,
+): PlatformConfig {
   return {
     appUrl: config.publicUrl,
     coreUrl: config.coreUrl,
@@ -86,13 +97,19 @@ export async function createMailApp(options: MailAppOptions) {
   const store = options.store ?? createMessageStore(config.storePath);
   const imapConnector = options.connectImap ?? connectImap;
 
-  const settings = createServerSettingsService({ database, secrets, defaultSmtpPort: config.smtpPort });
+  const settings = createServerSettingsService({
+    database,
+    secrets,
+    defaultSmtpPort: config.smtpPort,
+  });
   await settings.init();
   const messages = createMessageRepository(database, store);
   const pool = createImapPool({ connect: imapConnector, logger });
 
   let activity: CoreActivityClient | undefined = options.activity;
-  const reporting: CoreActivityClient = { record: (report) => activity?.record(report) ?? Promise.resolve() };
+  const reporting: CoreActivityClient = {
+    record: (report) => activity?.record(report) ?? Promise.resolve(),
+  };
 
   const mailboxes = createMailboxService({
     database,
@@ -142,7 +159,15 @@ export async function createMailApp(options: MailAppOptions) {
     smtp: options.smtp,
     now,
   });
-  const inbound = createInboundService({ settings, mailboxes, delivery, dns, logger, fetch: options.webFetch, now });
+  const inbound = createInboundService({
+    settings,
+    mailboxes,
+    delivery,
+    dns,
+    logger,
+    fetch: options.webFetch,
+    now,
+  });
   const listener = createSmtpListener({
     settings,
     inbound,
@@ -218,9 +243,14 @@ export async function createMailApp(options: MailAppOptions) {
         smtpCheck: options.smtpCheck,
         fetch: options.webFetch,
       }),
-      createImageRoutes({ requirePermissions: platform.requirePermissions, fetchImage: options.fetchImage }),
+      createImageRoutes({
+        requirePermissions: platform.requirePermissions,
+        fetchImage: options.fetchImage,
+      }),
     ],
-    webClient: config.webRoot ? { root: config.webRoot, serverPrefixes: ['/api/', '/.well-known/'] } : undefined,
+    webClient: config.webRoot
+      ? { root: config.webRoot, serverPrefixes: ['/api/', '/.well-known/'] }
+      : undefined,
     logger,
   });
 
@@ -229,7 +259,19 @@ export async function createMailApp(options: MailAppOptions) {
   return {
     app,
     /** The services, for tests. */
-    services: { settings, domains, mailboxes, messages, delivery, inbound, outbound, sending, preferences, backends, listener },
+    services: {
+      settings,
+      domains,
+      mailboxes,
+      messages,
+      delivery,
+      inbound,
+      outbound,
+      sending,
+      preferences,
+      backends,
+      listener,
+    },
     /** Starts receiving mail and the background work. */
     async start() {
       if (options.listen !== false) await listener.start();

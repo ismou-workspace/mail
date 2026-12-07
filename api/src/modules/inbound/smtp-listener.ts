@@ -7,7 +7,8 @@ import type { InboundService, Refusal } from './inbound.service';
 /** Connections an address may open a minute: a flood is refused, a server is not. */
 const CONNECTIONS_PER_MINUTE = 60;
 
-const refusal = ({ code, message }: Refusal) => Object.assign(new Error(message), { responseCode: code });
+const refusal = ({ code, message }: Refusal) =>
+  Object.assign(new Error(message), { responseCode: code });
 const isRefusal = (value: MailboxRow | Refusal): value is Refusal => 'code' in value;
 
 export interface SmtpListenerState {
@@ -40,7 +41,12 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
   const recipientsOf = new WeakMap<SMTPServerSession, MailboxRow[]>();
 
   const signatureOf = (current: ServerSettings) =>
-    JSON.stringify([current.smtpPort, current.hostname, current.maxMessageBytes, current.certificate.certificate]);
+    JSON.stringify([
+      current.smtpPort,
+      current.hostname,
+      current.maxMessageBytes,
+      current.certificate.certificate,
+    ]);
 
   function build(current: ServerSettings): SMTPServer {
     return new SMTPServer({
@@ -70,7 +76,9 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
       },
       onMailFrom(address, session, callback) {
         recipientsOf.set(session, []);
-        const size = Number(address.args && typeof address.args.SIZE === 'string' ? address.args.SIZE : 0);
+        const size = Number(
+          address.args && typeof address.args.SIZE === 'string' ? address.args.SIZE : 0,
+        );
         if (size > settings.get().maxMessageBytes) {
           callback(refusal({ code: 552, message: '5.3.4 The message is too large.' }));
           return;
@@ -80,11 +88,17 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
       onRcptTo(address, session, callback) {
         const recipients = recipientsOf.get(session) ?? [];
         const size = Number(
-          session.envelope.mailFrom && typeof session.envelope.mailFrom.args === 'object' && session.envelope.mailFrom.args
+          session.envelope.mailFrom &&
+            typeof session.envelope.mailFrom.args === 'object' &&
+            session.envelope.mailFrom.args
             ? (session.envelope.mailFrom.args.SIZE ?? 0)
             : 0,
         );
-        const found = inbound.recipient(address.address, recipients.length, Number.isFinite(size) ? size : 0);
+        const found = inbound.recipient(
+          address.address,
+          recipients.length,
+          Number.isFinite(size) ? size : 0,
+        );
         if (isRefusal(found)) {
           callback(refusal(found));
           return;

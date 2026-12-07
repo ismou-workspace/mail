@@ -14,7 +14,9 @@ export async function signMessage(
     ],
   });
   if (result.errors.length > 0 || !result.signatures) {
-    throw new Error(`The message could not be signed: ${result.errors.map((error) => JSON.stringify(error)).join('; ')}`);
+    throw new Error(
+      `The message could not be signed: ${result.errors.map((error) => JSON.stringify(error)).join('; ')}`,
+    );
   }
   return prependHeaders(raw, result.signatures);
 }

@@ -34,7 +34,13 @@ export function createDeliveryService({
   preferences: PreferencesService;
 }) {
   return {
-    async deliver({ raw, mailboxes: targets, spam = false, authentication, receivedAt }: Delivery): Promise<string[]> {
+    async deliver({
+      raw,
+      mailboxes: targets,
+      spam = false,
+      authentication,
+      receivedAt,
+    }: Delivery): Promise<string[]> {
       const summary = await summarize(raw);
       if (authentication) summary.authentication = authentication;
       const ids: string[] = [];

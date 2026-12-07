@@ -8,7 +8,16 @@ export const REMOTE_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 const TIMEOUT_MS = 10_000;
 const MAX_REDIRECTS = 3;
 /** Pictures a browser shows without running anything (no SVG). */
-const IMAGE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp', 'image/avif', 'image/bmp', 'image/x-icon', 'image/vnd.microsoft.icon']);
+const IMAGE_TYPES = new Set([
+  'image/png',
+  'image/jpeg',
+  'image/gif',
+  'image/webp',
+  'image/avif',
+  'image/bmp',
+  'image/x-icon',
+  'image/vnd.microsoft.icon',
+]);
 
 export class RemoteImageError extends Error {}
 
@@ -56,11 +65,16 @@ function get(url: URL, lookup: LookupFunction): Promise<IncomingMessage> {
         method: 'GET',
         lookup,
         timeout: TIMEOUT_MS,
-        headers: { accept: 'image/*', 'user-agent': 'Mozilla/5.0 (compatible; IsmouMail image proxy)' },
+        headers: {
+          accept: 'image/*',
+          'user-agent': 'Mozilla/5.0 (compatible; IsmouMail image proxy)',
+        },
       },
       resolve,
     );
-    request.on('timeout', () => request.destroy(new RemoteImageError('The picture took too long.')));
+    request.on('timeout', () =>
+      request.destroy(new RemoteImageError('The picture took too long.')),
+    );
     request.on('error', reject);
     request.end();
   });
@@ -71,7 +85,10 @@ function get(url: URL, lookup: LookupFunction): Promise<IncomingMessage> {
  * reader (their address, when they read): from public addresses only (a message can't make the
  * server reach its own network), pictures only, 5 MB at most.
  */
-export async function fetchRemoteImage(address: string, lookup: LookupFunction = publicLookup): Promise<RemoteImage> {
+export async function fetchRemoteImage(
+  address: string,
+  lookup: LookupFunction = publicLookup,
+): Promise<RemoteImage> {
   let url: URL;
   try {
     url = new URL(address);
@@ -79,10 +96,12 @@ export async function fetchRemoteImage(address: string, lookup: LookupFunction =
     throw new RemoteImageError('Not a URL.');
   }
   for (let redirects = 0; ; redirects += 1) {
-    if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new RemoteImageError('Not a web address.');
+    if (url.protocol !== 'http:' && url.protocol !== 'https:')
+      throw new RemoteImageError('Not a web address.');
     if (url.username || url.password) throw new RemoteImageError('Not a picture address.');
     const literal = url.hostname.replace(/^\[|\]$/g, '');
-    if (ipaddr.isValid(literal) && !isPublicAddress(literal)) throw new RemoteImageError('Not a public address.');
+    if (ipaddr.isValid(literal) && !isPublicAddress(literal))
+      throw new RemoteImageError('Not a public address.');
     const response = await get(url, lookup).catch((error: Error) => {
       throw error instanceof RemoteImageError ? error : new RemoteImageError(error.message);
     });
@@ -97,7 +116,8 @@ export async function fetchRemoteImage(address: string, lookup: LookupFunction =
       response.resume();
       throw new RemoteImageError(`The server answered ${status}.`);
     }
-    const contentType = (response.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
+    const contentType =
+      (response.headers['content-type'] ?? '').split(';')[0]?.trim().toLowerCase() ?? '';
     if (!IMAGE_TYPES.has(contentType)) {
       response.resume();
       throw new RemoteImageError('Not a picture.');

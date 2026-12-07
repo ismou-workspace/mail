@@ -1,9 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  isFolderRole,
   type MailFolder,
   type MailFolderRole,
   type MailSearch,
-  isFolderRole,
 } from '@ismou-workspace/mail-contracts';
 import { and, desc, eq, inArray, isNotNull, lt, notInArray, type SQL, sql } from 'drizzle-orm';
 import type { MailDatabase } from '../../database/mail-database';
@@ -101,7 +101,12 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
     const condition = isFolderRole(folder)
       ? and(inArray(folders.mailboxId, [...mailboxIds]), eq(folders.role, folder))
       : and(inArray(folders.mailboxId, [...mailboxIds]), eq(folders.id, folder));
-    return database.select({ id: folders.id }).from(folders).where(condition).all().map(({ id }) => id);
+    return database
+      .select({ id: folders.id })
+      .from(folders)
+      .where(condition)
+      .all()
+      .map(({ id }) => id);
   }
 
   function setAsideIds(mailboxIds: readonly string[]): string[] {
@@ -109,7 +114,10 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
       .select({ id: folders.id })
       .from(folders)
       .where(
-        and(inArray(folders.mailboxId, [...mailboxIds]), inArray(folders.role, [...SET_ASIDE_ROLES])),
+        and(
+          inArray(folders.mailboxId, [...mailboxIds]),
+          inArray(folders.role, [...SET_ASIDE_ROLES]),
+        ),
       )
       .all()
       .map(({ id }) => id);
@@ -182,7 +190,9 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
           .map((entry) => [entry.folderId, entry]),
       );
       const order = (row: FolderRow) =>
-        row.role ? DEFAULT_FOLDERS.findIndex((entry) => entry.role === row.role) : DEFAULT_FOLDERS.length;
+        row.role
+          ? DEFAULT_FOLDERS.findIndex((entry) => entry.role === row.role)
+          : DEFAULT_FOLDERS.length;
       return folderRows(mailboxId)
         .sort((left, right) => order(left) - order(right) || left.name.localeCompare(right.name))
         .map((row) => ({
@@ -195,18 +205,35 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
         }));
     },
 
-    createFolders(mailboxId: string, entries: readonly { role: MailFolderRole | null; name: string }[]) {
+    createFolders(
+      mailboxId: string,
+      entries: readonly { role: MailFolderRole | null; name: string }[],
+    ) {
       const at = new Date();
       for (const entry of entries) {
         database
           .insert(folders)
-          .values({ id: randomUUID(), mailboxId, name: entry.name, role: entry.role, parentId: null, createdAt: at })
+          .values({
+            id: randomUUID(),
+            mailboxId,
+            name: entry.name,
+            role: entry.role,
+            parentId: null,
+            createdAt: at,
+          })
           .run();
       }
     },
 
     createFolder(mailboxId: string, name: string, parentId: string | null): FolderRow {
-      const row: FolderRow = { id: randomUUID(), mailboxId, name, role: null, parentId, createdAt: new Date() };
+      const row: FolderRow = {
+        id: randomUUID(),
+        mailboxId,
+        name,
+        role: null,
+        parentId,
+        createdAt: new Date(),
+      };
       database.insert(folders).values(row).run();
       return row;
     },
@@ -236,7 +263,10 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
         .set({ folderId: trashId, previousFolderId: null, trashedAt: at, updatedAt: at })
         .where(inArray(messages.folderId, [...doomed]))
         .run();
-      database.delete(folders).where(inArray(folders.id, [...doomed])).run();
+      database
+        .delete(folders)
+        .where(inArray(folders.id, [...doomed]))
+        .run();
     },
 
     /** Stores a message: its bytes, its row, its words. */
@@ -317,10 +347,14 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
       if (search?.unread === false) conditions.push(eq(messages.seen, true));
       if (query.flagged || search?.flagged) conditions.push(eq(messages.flagged, true));
       if (search?.hasAttachment) {
-        conditions.push(sql`exists (select 1 from json_each(${messages.attachments}) where json_extract(value, '$.inline') = 0)`);
+        conditions.push(
+          sql`exists (select 1 from json_each(${messages.attachments}) where json_extract(value, '$.inline') = 0)`,
+        );
       }
-      if (search?.after) conditions.push(sql`${messages.date} >= ${new Date(search.after).getTime()}`);
-      if (search?.before) conditions.push(sql`${messages.date} < ${new Date(search.before).getTime()}`);
+      if (search?.after)
+        conditions.push(sql`${messages.date} >= ${new Date(search.after).getTime()}`);
+      if (search?.before)
+        conditions.push(sql`${messages.date} < ${new Date(search.before).getTime()}`);
       const match = search ? ftsQuery(search) : null;
       if (match) {
         conditions.push(
@@ -364,7 +398,11 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
     /** Deletes messages for good: rows, words and bytes. */
     async delete(ids: readonly string[]): Promise<void> {
       if (ids.length === 0) return;
-      const rows = database.select().from(messages).where(inArray(messages.id, [...ids])).all();
+      const rows = database
+        .select()
+        .from(messages)
+        .where(inArray(messages.id, [...ids]))
+        .all();
       database.transaction(() => {
         for (const row of rows) {
           database.delete(messages).where(eq(messages.id, row.id)).run();
@@ -405,7 +443,9 @@ export function createMessageRepository(database: MailDatabase, store: MessageSt
       return database
         .select()
         .from(messages)
-        .where(and(isNotNull(messages.scheduledAt), sql`${messages.scheduledAt} <= ${at.getTime()}`))
+        .where(
+          and(isNotNull(messages.scheduledAt), sql`${messages.scheduledAt} <= ${at.getTime()}`),
+        )
         .all();
     },
 

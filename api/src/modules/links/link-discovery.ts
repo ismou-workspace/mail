@@ -1,4 +1,8 @@
-import type { MailLinkDiscovery, MailServerEndpoint, MailTlsMode } from '@ismou-workspace/mail-contracts/api';
+import type {
+  MailLinkDiscovery,
+  MailServerEndpoint,
+  MailTlsMode,
+} from '@ismou-workspace/mail-contracts/api';
 import { type DnsResolver, normalizeName, orNone } from '../dns/dns-resolver';
 import { domainOf } from '../mailboxes/mailbox.service';
 
@@ -28,15 +32,22 @@ interface ServerEntry {
 }
 
 /** The first server of a type in a Thunderbird autoconfig file (`config-v1.1.xml`). */
-function serverOf(xml: string, tag: 'incomingServer' | 'outgoingServer', type: 'imap' | 'smtp', address: string): ServerEntry | null {
+function serverOf(
+  xml: string,
+  tag: 'incomingServer' | 'outgoingServer',
+  type: 'imap' | 'smtp',
+  address: string,
+): ServerEntry | null {
   const pattern = new RegExp(`<${tag}[^>]*type="${type}"[^>]*>([\\s\\S]*?)</${tag}>`, 'gi');
   const entries = [...xml.matchAll(pattern)].map((match) => {
     const body = match[1] ?? '';
-    const field = (name: string) => new RegExp(`<${name}>\\s*([^<]+?)\\s*</${name}>`, 'i').exec(body)?.[1];
+    const field = (name: string) =>
+      new RegExp(`<${name}>\\s*([^<]+?)\\s*</${name}>`, 'i').exec(body)?.[1];
     const host = field('hostname')?.toLowerCase();
     const port = Number(field('port'));
     const username = field('username');
-    if (!host || !isHostname(host) || !Number.isInteger(port) || port <= 0 || port > 65_535) return null;
+    if (!host || !isHostname(host) || !Number.isInteger(port) || port <= 0 || port > 65_535)
+      return null;
     return {
       endpoint: { host, port, security: securityOf(field('socketType')) },
       username: username
@@ -49,13 +60,21 @@ function serverOf(xml: string, tag: 'incomingServer' | 'outgoingServer', type: '
   });
   // Encrypted servers first.
   return (
-    entries.filter((entry) => entry !== null).sort((left, right) => Number(left.endpoint.security === 'none') - Number(right.endpoint.security === 'none'))[0] ?? null
+    entries
+      .filter((entry) => entry !== null)
+      .sort(
+        (left, right) =>
+          Number(left.endpoint.security === 'none') - Number(right.endpoint.security === 'none'),
+      )[0] ?? null
   );
 }
 
 async function autoconfig(url: string, fetch: typeof globalThis.fetch): Promise<string | null> {
   try {
-    const response = await fetch(url, { signal: AbortSignal.timeout(AUTOCONFIG_TIMEOUT_MS), redirect: 'follow' });
+    const response = await fetch(url, {
+      signal: AbortSignal.timeout(AUTOCONFIG_TIMEOUT_MS),
+      redirect: 'follow',
+    });
     if (!response.ok) return null;
     const text = await response.text();
     return text.includes('clientConfig') ? text : null;
@@ -64,9 +83,15 @@ async function autoconfig(url: string, fetch: typeof globalThis.fetch): Promise<
   }
 }
 
-async function srvEndpoint(dns: DnsResolver, name: string, security: MailTlsMode): Promise<MailServerEndpoint | null> {
+async function srvEndpoint(
+  dns: DnsResolver,
+  name: string,
+  security: MailTlsMode,
+): Promise<MailServerEndpoint | null> {
   const records = await orNone(dns.srv(name)).catch(() => []);
-  const best = records.filter((record) => record.name && record.name !== '.').sort((left, right) => left.priority - right.priority)[0];
+  const best = records
+    .filter((record) => record.name && record.name !== '.')
+    .sort((left, right) => left.priority - right.priority)[0];
   return best ? { host: normalizeName(best.name), port: best.port, security } : null;
 }
 
@@ -80,8 +105,12 @@ export async function discoverServers(
   { dns, fetch = globalThis.fetch }: { dns: DnsResolver; fetch?: typeof globalThis.fetch },
 ): Promise<MailLinkDiscovery> {
   const domain = domainOf(address);
-  const mx = (await orNone(dns.mx(domain)).catch(() => [])).map((record) => normalizeName(record.exchange));
-  const oauth = OAUTH_ONLY.find((provider) => provider.domains.test(domain) || mx.some((host) => provider.mx.test(host)));
+  const mx = (await orNone(dns.mx(domain)).catch(() => [])).map((record) =>
+    normalizeName(record.exchange),
+  );
+  const oauth = OAUTH_ONLY.find(
+    (provider) => provider.domains.test(domain) || mx.some((host) => provider.mx.test(host)),
+  );
   if (oauth) return { imap: null, smtp: null, username: null, oauthOnly: oauth.name };
 
   const sources = [
@@ -104,7 +133,8 @@ export async function discoverServers(
   }
 
   const imap =
-    (await srvEndpoint(dns, `_imaps._tcp.${domain}`, 'tls')) ?? (await srvEndpoint(dns, `_imap._tcp.${domain}`, 'starttls'));
+    (await srvEndpoint(dns, `_imaps._tcp.${domain}`, 'tls')) ??
+    (await srvEndpoint(dns, `_imap._tcp.${domain}`, 'starttls'));
   const smtp =
     (await srvEndpoint(dns, `_submissions._tcp.${domain}`, 'tls')) ??
     (await srvEndpoint(dns, `_submission._tcp.${domain}`, 'starttls'));

@@ -18,8 +18,8 @@ import {
   MAIL_DRAFT_PART,
   MAIL_FILE_PART,
   MAILBOX_TYPE_ID,
-  MESSAGE_TYPE_ID,
   type MailDraftInput,
+  MESSAGE_TYPE_ID,
 } from '@ismou-workspace/mail-contracts';
 import type { MailDomain } from '@ismou-workspace/mail-contracts/api';
 import { createSecretBox, IN_MEMORY_DATABASE } from '@ismou-workspace/server-kit';
@@ -42,8 +42,12 @@ export const HOSTNAME = 'mail.example.org';
 export const SERVER_IP = '203.0.113.10';
 export const DOMAIN = 'example.org';
 
-export const PROVIDED_MAILBOXES = fillPath(APP_PROTOCOL_PATHS.providedEntities, { type: MAILBOX_TYPE_ID });
-export const PROVIDED_MESSAGES = fillPath(APP_PROTOCOL_PATHS.providedEntities, { type: MESSAGE_TYPE_ID });
+export const PROVIDED_MAILBOXES = fillPath(APP_PROTOCOL_PATHS.providedEntities, {
+  type: MAILBOX_TYPE_ID,
+});
+export const PROVIDED_MESSAGES = fillPath(APP_PROTOCOL_PATHS.providedEntities, {
+  type: MESSAGE_TYPE_ID,
+});
 export const providedEntity = (type: string, entityId: string) =>
   fillPath(APP_PROTOCOL_PATHS.providedEntity, { type, entityId });
 export const providedOperation = (type: string, entityId: string, operation: string) =>
@@ -77,7 +81,13 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
   };
   const sent: SentMail[] = [];
   /** What the next servers answer, by host (an address, or a relay's name). */
-  const answers = new Map<string, (mail: SentMail) => { accepted: string[]; rejected: { address: string; response: string; permanent: boolean }[] }>();
+  const answers = new Map<
+    string,
+    (mail: SentMail) => {
+      accepted: string[];
+      rejected: { address: string; response: string; permanent: boolean }[];
+    }
+  >();
   const core = createTestCore({ coreUrl: CORE_URL, appId: 'mail' });
   const mail = await createMailApp({
     database,
@@ -101,10 +111,20 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
     ...overrides,
   });
 
-  async function provider(method: string, path: string, { body, ...token }: ProviderCallOptions = { ownerId: ADA }) {
-    const type = path.includes(encodeURIComponent(MESSAGE_TYPE_ID)) || path.includes(MESSAGE_TYPE_ID) ? MESSAGE_TYPE_ID : MAILBOX_TYPE_ID;
-    const permission = token.permission ?? (`${type}:${method === 'GET' ? 'read' : 'write'}` as const);
-    const headers = new Headers({ authorization: `Bearer ${await core.providerToken({ ...token, permission })}` });
+  async function provider(
+    method: string,
+    path: string,
+    { body, ...token }: ProviderCallOptions = { ownerId: ADA },
+  ) {
+    const type =
+      path.includes(encodeURIComponent(MESSAGE_TYPE_ID)) || path.includes(MESSAGE_TYPE_ID)
+        ? MESSAGE_TYPE_ID
+        : MAILBOX_TYPE_ID;
+    const permission =
+      token.permission ?? (`${type}:${method === 'GET' ? 'read' : 'write'}` as const);
+    const headers = new Headers({
+      authorization: `Bearer ${await core.providerToken({ ...token, permission })}`,
+    });
     let payload: FormData | string | undefined;
     if (body instanceof FormData) payload = body;
     else if (body !== undefined) {
@@ -114,12 +134,27 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
     return mail.app.request(path, { method, headers, body: payload });
   }
 
-  function signIn(accountId: string, { administrator = false, permissions }: { administrator?: boolean; permissions?: DelegablePermission[] } = {}) {
+  function signIn(
+    accountId: string,
+    {
+      administrator = false,
+      permissions,
+    }: { administrator?: boolean; permissions?: DelegablePermission[] } = {},
+  ) {
     const cookie = createTestAppSession({
       database,
       config: mailPlatformConfig(config),
-      account: { id: accountId, email: `${accountId}@example.com`, name: accountId, avatar: { kind: 'generated', seed: randomUUID() } },
-      permissions: permissions ?? [`${MAILBOX_TYPE_ID}:read`, `${MAILBOX_TYPE_ID}:write`, `${MESSAGE_TYPE_ID}:read`],
+      account: {
+        id: accountId,
+        email: `${accountId}@example.com`,
+        name: accountId,
+        avatar: { kind: 'generated', seed: randomUUID() },
+      },
+      permissions: permissions ?? [
+        `${MAILBOX_TYPE_ID}:read`,
+        `${MAILBOX_TYPE_ID}:write`,
+        `${MESSAGE_TYPE_ID}:read`,
+      ],
       administrator,
     });
     return { cookie, origin: PUBLIC_URL };
@@ -163,7 +198,10 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
   }
 
   /** A verified domain, set up as an administrator would. */
-  async function verifiedDomain(name = DOMAIN, addressPolicy: 'administrators' | 'everyone' = 'administrators') {
+  async function verifiedDomain(
+    name = DOMAIN,
+    addressPolicy: 'administrators' | 'everyone' = 'administrators',
+  ) {
     if (!mail.services.settings.get().hostname) await configureServer();
     const created = await mail.services.domains.create({ name, addressPolicy }, ADA);
     publish(created);
@@ -176,7 +214,10 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
   async function hostedMailbox(ownerId: string, address: string) {
     const domain = address.slice(address.indexOf('@') + 1);
     if (!mail.services.domains.findByName(domain)) await verifiedDomain(domain);
-    return mail.services.mailboxes.createHosted({ ownerId, address, name: null, quotaBytes: null }, ownerId);
+    return mail.services.mailboxes.createHosted(
+      { ownerId, address, name: null, quotaBytes: null },
+      ownerId,
+    );
   }
 
   return {
@@ -213,11 +254,21 @@ export function draftForm(draft: MailDraftInput, files: File[] = []): FormData {
 }
 
 /** Writes a draft in a mailbox, through the provider. */
-export async function writeDraft(test: MailTest, ownerId: string, mailboxId: string, draft: MailDraftInput, files: File[] = []) {
-  const response = await test.provider('POST', `${PROVIDED_MESSAGES}?${ENTITY_PARAMS.parent}=${mailboxId}`, {
-    ownerId,
-    body: draftForm(draft, files),
-  });
+export async function writeDraft(
+  test: MailTest,
+  ownerId: string,
+  mailboxId: string,
+  draft: MailDraftInput,
+  files: File[] = [],
+) {
+  const response = await test.provider(
+    'POST',
+    `${PROVIDED_MESSAGES}?${ENTITY_PARAMS.parent}=${mailboxId}`,
+    {
+      ownerId,
+      body: draftForm(draft, files),
+    },
+  );
   expect(response.status).toBe(201);
   return json<ProviderEntity>(response);
 }

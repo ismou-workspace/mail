@@ -23,7 +23,8 @@ export const connectImap: ImapConnector = async ({ endpoint, username, password 
     host: endpoint.host,
     port: endpoint.port,
     secure: endpoint.security === 'tls',
-    doSTARTTLS: endpoint.security === 'starttls' ? true : endpoint.security === 'none' ? false : undefined,
+    doSTARTTLS:
+      endpoint.security === 'starttls' ? true : endpoint.security === 'none' ? false : undefined,
     auth: { user: username, pass: password },
     logger: false,
     disableAutoIdle: true,
@@ -89,7 +90,11 @@ export function createImapPool({ connect = connectImap, logger }: ImapPoolOption
 
   return {
     /** Runs `work` with the mailbox's connection; a failed connection is dropped. */
-    async use<T>(mailboxId: string, account: () => ImapAccount, work: (client: ImapClient) => Promise<T>): Promise<T> {
+    async use<T>(
+      mailboxId: string,
+      account: () => ImapAccount,
+      work: (client: ImapClient) => Promise<T>,
+    ): Promise<T> {
       let pooled = clients.get(mailboxId);
       // A connection the server dropped while idle: a new one.
       if (pooled && pooled.busy === 0) {
@@ -111,7 +116,8 @@ export function createImapPool({ connect = connectImap, logger }: ImapPoolOption
       current.busy += 1;
       try {
         const client = await current.client;
-        if (!client.usable) throw Object.assign(new Error('The connection closed.'), { code: 'CLOSED' });
+        if (!client.usable)
+          throw Object.assign(new Error('The connection closed.'), { code: 'CLOSED' });
         return await work(client);
       } catch (error) {
         if (clients.get(mailboxId) === current) release(mailboxId);

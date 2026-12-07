@@ -1,10 +1,11 @@
+import type { Readable } from 'node:stream';
 import {
+  isFolderRole,
+  MAIL_MAX_MESSAGE_BYTES,
   type MailAddress,
   type MailAttachment,
   type MailFolder,
   type MailFolderRole,
-  isFolderRole,
-  MAIL_MAX_MESSAGE_BYTES,
 } from '@ismou-workspace/mail-contracts';
 import { HTTPException } from 'hono/http-exception';
 import type {
@@ -15,13 +16,8 @@ import type {
   MessageStructureObject,
   SearchObject,
 } from 'imapflow';
-import type { Readable } from 'node:stream';
 import type { AttachmentContent } from '../messages/message-parsing';
-import {
-  authenticationOfHeader,
-  messageIdsOf,
-  unsubscribeOf,
-} from '../messages/message-parsing';
+import { authenticationOfHeader, messageIdsOf, unsubscribeOf } from '../messages/message-parsing';
 import type { MailBackend, MessageView } from '../providers/mail-backend';
 import type { ImapAccount, ImapClient, ImapPool } from './imap-pool';
 import { imapFailure } from './imap-pool';
@@ -34,8 +30,12 @@ export const imapFolderId = (path: string) => `i.${b64(path)}`;
 const pathOfFolderId = (id: string) => (id.startsWith('i.') ? unb64(id.slice(2)) : undefined);
 
 /** A message of an IMAP server: its mailbox, its folder, its UID there (and the UIDs' era). */
-export const imapMessageId = (mailboxId: string, path: string, uidValidity: bigint | string, uid: number) =>
-  `i.${mailboxId}.${b64(path)}.${uidValidity}.${uid}`;
+export const imapMessageId = (
+  mailboxId: string,
+  path: string,
+  uidValidity: bigint | string,
+  uid: number,
+) => `i.${mailboxId}.${b64(path)}.${uidValidity}.${uid}`;
 
 export function parseImapMessageId(id: string) {
   const [prefix, mailboxId, path, uidValidity, uid] = id.split('.');
@@ -88,7 +88,8 @@ function attachmentsOf(structure: MessageStructureObject | undefined): MailAttac
     }
     const filename = node.dispositionParameters?.filename ?? node.parameters?.name;
     const isText = node.type === 'text/plain' || node.type === 'text/html';
-    const inline = Boolean(node.id) && parentType === 'multipart/related' && node.disposition !== 'attachment';
+    const inline =
+      Boolean(node.id) && parentType === 'multipart/related' && node.disposition !== 'attachment';
     if (isText && !filename && node.disposition !== 'attachment') return;
     if (!node.part) return;
     found.push({
@@ -161,9 +162,14 @@ export function createImapBackend({
       const message = imapFailure(error);
       const connectionFailure =
         (error as { authenticationFailed?: boolean }).authenticationFailed ||
-        ['ENOTFOUND', 'ECONNREFUSED', 'ETIMEDOUT', 'CONNECT_TIMEOUT', 'CLOSED', 'NoConnection'].includes(
-          (error as { code?: string }).code ?? '',
-        );
+        [
+          'ENOTFOUND',
+          'ECONNREFUSED',
+          'ETIMEDOUT',
+          'CONNECT_TIMEOUT',
+          'CLOSED',
+          'NoConnection',
+        ].includes((error as { code?: string }).code ?? '');
       if (connectionFailure) onLinkState(message);
       throw new HTTPException(502, { message: `The mailbox's server: ${message}` });
     }
@@ -187,11 +193,13 @@ export function createImapBackend({
     if (isFolderRole(folder)) {
       if (folder === 'inbox') return 'INBOX';
       const entry = (await listFolders(client)).find((candidate) => roleOf(candidate) === folder);
-      if (!entry) throw new HTTPException(400, { message: `This mailbox has no ${folder} folder.` });
+      if (!entry)
+        throw new HTTPException(400, { message: `This mailbox has no ${folder} folder.` });
       return entry.path;
     }
     const path = pathOfFolderId(folder);
-    if (path === undefined) throw new HTTPException(400, { message: 'No such folder in this mailbox.' });
+    if (path === undefined)
+      throw new HTTPException(400, { message: 'No such folder in this mailbox.' });
     return path;
   }
 
@@ -240,7 +248,10 @@ export function createImapBackend({
   /** Runs `work` in the message's folder, if the id still names a message there. */
   async function inMessageFolder<T>(
     id: string,
-    work: (client: ImapClient, located: { path: string; uid: number; uidValidity: bigint }) => Promise<T>,
+    work: (
+      client: ImapClient,
+      located: { path: string; uid: number; uidValidity: bigint },
+    ) => Promise<T>,
     readOnly = false,
   ): Promise<T | undefined> {
     const parsed = parseImapMessageId(id);
@@ -251,7 +262,11 @@ export function createImapBackend({
       try {
         const opened = client.mailbox;
         if (!opened || String(opened.uidValidity) !== parsed.uidValidity) return undefined;
-        return await work(client, { path: parsed.path, uid: parsed.uid, uidValidity: opened.uidValidity });
+        return await work(client, {
+          path: parsed.path,
+          uid: parsed.uid,
+          uidValidity: opened.uidValidity,
+        });
       } finally {
         lock.release();
       }
@@ -268,7 +283,8 @@ export function createImapBackend({
       const [server, local] = await Promise.all([use(listFolders), drafts.folders()]);
       const byPath = new Map(server.map((entry) => [entry.path, entry]));
       const folders: MailFolder[] = server.map((entry) => {
-        const parent = entry.parentPath && byPath.has(entry.parentPath) ? imapFolderId(entry.parentPath) : null;
+        const parent =
+          entry.parentPath && byPath.has(entry.parentPath) ? imapFolderId(entry.parentPath) : null;
         return {
           id: imapFolderId(entry.path),
           name: entry.path.toUpperCase() === 'INBOX' ? 'Inbox' : entry.name,
@@ -279,7 +295,8 @@ export function createImapBackend({
         };
       });
       const inbox = folders.find((folder) => folder.role === 'inbox');
-      if (inbox?.unread !== null && inbox?.unread !== undefined) unreadCache.set(mailboxId, inbox.unread);
+      if (inbox?.unread !== null && inbox?.unread !== undefined)
+        unreadCache.set(mailboxId, inbox.unread);
       return [...folders, ...local];
     },
 
@@ -311,7 +328,11 @@ export function createImapBackend({
         if (!entry) throw new HTTPException(400, { message: 'No such folder in this mailbox.' });
         const delimiter = entry.delimiter || '/';
         const parentPath =
-          parentId === undefined ? entry.parentPath : parentId === null ? '' : await pathOf(client, parentId);
+          parentId === undefined
+            ? entry.parentPath
+            : parentId === null
+              ? ''
+              : await pathOf(client, parentId);
         const newName = name ?? entry.name;
         const newPath = parentPath ? `${parentPath}${delimiter}${newName}` : newName;
         if (newPath !== path) await client.mailboxRename(path, newPath);
@@ -338,7 +359,8 @@ export function createImapBackend({
     },
 
     async emptyFolder(id) {
-      if (drafts.folderOf(id)) throw new HTTPException(400, { message: 'Only the trash and the spam can be emptied.' });
+      if (drafts.folderOf(id))
+        throw new HTTPException(400, { message: 'Only the trash and the spam can be emptied.' });
       await use(async (client) => {
         const path = await pathOf(client, id);
         const entry = (await listFolders(client)).find((candidate) => candidate.path === path);
@@ -384,12 +406,17 @@ export function createImapBackend({
           if (Object.keys(criteria).length === 0) criteria.all = true;
           const found = await client.search(criteria, { uid: true });
           if (!found || found.length === 0) return [];
-          const uids = [...found].sort((left, right) => right - left).slice(0, query.limit + LOOKAHEAD);
+          const uids = [...found]
+            .sort((left, right) => right - left)
+            .slice(0, query.limit + LOOKAHEAD);
           const fetched = await client.fetchAll(uids.join(','), FETCH_QUERY, { uid: true });
           return fetched
             .map((message) => viewOf(path, opened.uidValidity, message))
             .filter((view) => !query.before || new Date(view.data.date) < (query.before as Date))
-            .filter((view) => !search?.hasAttachment || view.data.attachments.some((entry) => !entry.inline))
+            .filter(
+              (view) =>
+                !search?.hasAttachment || view.data.attachments.some((entry) => !entry.inline),
+            )
             .sort((left, right) => right.data.date.localeCompare(left.data.date))
             .slice(0, query.limit);
         } finally {
@@ -400,7 +427,11 @@ export function createImapBackend({
 
     async read(id) {
       if (!parseImapMessageId(id)) return drafts.read(id);
-      return inMessageFolder(id, (client, { path, uid, uidValidity }) => fetchView(client, path, uid, uidValidity), true);
+      return inMessageFolder(
+        id,
+        (client, { path, uid, uidValidity }) => fetchView(client, path, uid, uidValidity),
+        true,
+      );
     },
 
     async raw(id) {
@@ -450,7 +481,8 @@ export function createImapBackend({
         await set('\\Answered', change.answered);
         if (change.folder !== undefined) {
           const destination = await pathOf(client, change.folder);
-          if (!destination) throw new HTTPException(400, { message: 'Only drafts lie in the drafts.' });
+          if (!destination)
+            throw new HTTPException(400, { message: 'Only drafts lie in the drafts.' });
           if (destination !== path) {
             const moved = await client.messageMove(range, destination, { uid: true });
             const newUid = moved ? moved.uidMap?.get(uid) : undefined;

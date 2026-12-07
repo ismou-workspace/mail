@@ -3,11 +3,11 @@ import { appEndpoint, fillPath, type ProviderEntity } from '@ismou-workspace/con
 import {
   MAILBOX_OPERATIONS,
   MAILBOX_TYPE_ID,
+  MailBulkChangeSchema,
+  type MailBulkResult,
   type Mailbox,
   MailboxInputSchema,
   MailboxUpdateSchema,
-  MailBulkChangeSchema,
-  type MailBulkResult,
   MailEmptyFolderSchema,
   MailFolderChangeSchema,
   MailFolderCreationSchema,
@@ -31,9 +31,14 @@ export interface MailboxProvidersOptions {
 }
 
 /** The mailbox a call reaches: the owner's, and the shared one only when acting through a share. */
-export function reachMailbox(mailboxes: MailboxService, call: ProviderCall, mailboxId: string): MailboxRow {
+export function reachMailbox(
+  mailboxes: MailboxService,
+  call: ProviderCall,
+  mailboxId: string,
+): MailboxRow {
   const row = mailboxes.find(mailboxId);
-  if (!row || row.ownerId !== call.ownerId) throw new HTTPException(404, { message: 'No such mailbox.' });
+  if (!row || row.ownerId !== call.ownerId)
+    throw new HTTPException(404, { message: 'No such mailbox.' });
   if (call.within && !(call.within.type === MAILBOX_TYPE_ID && call.within.id === mailboxId)) {
     throw new HTTPException(404, { message: 'No such mailbox.' });
   }
@@ -52,7 +57,10 @@ export function createMailboxProviders({
   async function toEntity(row: MailboxRow): Promise<ProviderEntity> {
     const hosted = row.source === 'hosted';
     const canSend = hosted ? domains.canSend(row.domainId) : true;
-    const unread = await backends.of(row).unread().catch(() => null);
+    const unread = await backends
+      .of(row)
+      .unread()
+      .catch(() => null);
     const data: Mailbox = {
       address: row.address,
       name: row.name,
@@ -70,7 +78,10 @@ export function createMailboxProviders({
       status: hosted
         ? canSend
           ? { state: 'ok', message: null }
-          : { state: 'error', message: "The domain's DNS records fail: this mailbox can't send for now." }
+          : {
+              state: 'error',
+              message: "The domain's DNS records fail: this mailbox can't send for now.",
+            }
         : row.linkError
           ? { state: 'error', message: row.linkError }
           : { state: 'ok', message: null },
@@ -82,7 +93,11 @@ export function createMailboxProviders({
       parentId: null,
       url: appEndpoint(
         appUrl,
-        fillPath(MAIL_PAGE_PATHS.mailbox, { providerId: appId, ownerId: row.ownerId, mailboxId: row.id }),
+        fillPath(MAIL_PAGE_PATHS.mailbox, {
+          providerId: appId,
+          ownerId: row.ownerId,
+          mailboxId: row.id,
+        }),
       ),
       createdAt: row.createdAt.toISOString(),
       updatedAt: row.updatedAt.toISOString(),
@@ -105,7 +120,10 @@ export function createMailboxProviders({
     async list(call) {
       const rows = mailboxes
         .owned(call.ownerId)
-        .filter((row) => !call.within || (call.within.type === MAILBOX_TYPE_ID && call.within.id === row.id));
+        .filter(
+          (row) =>
+            !call.within || (call.within.type === MAILBOX_TYPE_ID && call.within.id === row.id),
+        );
       return Promise.all(rows.map(toEntity));
     },
 
@@ -118,14 +136,21 @@ export function createMailboxProviders({
       requireOwner(call);
       const { address, name } = parseOrRefuse(MailboxInputSchema, await input.json());
       const domain = domains.findByName(domainOf(address));
-      if (!domain || domain.status !== 'verified') {
-        throw new HTTPException(400, { message: `${domainOf(address)} is not a verified domain of this server.` });
+      if (domain?.status !== 'verified') {
+        throw new HTTPException(400, {
+          message: `${domainOf(address)} is not a verified domain of this server.`,
+        });
       }
       if (domain.addressPolicy !== 'everyone') {
-        throw new HTTPException(403, { message: 'Only administrators make addresses on this domain.' });
+        throw new HTTPException(403, {
+          message: 'Only administrators make addresses on this domain.',
+        });
       }
       return toEntity(
-        mailboxes.createHosted({ ownerId: call.ownerId, address, name, quotaBytes: null }, call.actorId),
+        mailboxes.createHosted(
+          { ownerId: call.ownerId, address, name, quotaBytes: null },
+          call.actorId,
+        ),
       );
     },
 
@@ -144,7 +169,8 @@ export function createMailboxProviders({
         if (domain?.addressPolicy !== 'everyone') {
           throw new HTTPException(403, { message: 'Only administrators delete this mailbox.' });
         }
-        if (domain.postmasterMailboxId === row.id) domains.update(domain.id, { postmasterMailboxId: null });
+        if (domain.postmasterMailboxId === row.id)
+          domains.update(domain.id, { postmasterMailboxId: null });
       }
       backends.forget(row.id);
       await mailboxes.delete(row.id, call.actorId);
@@ -222,7 +248,10 @@ export function createMailboxProviders({
         requireMethod(request, 'POST');
         const row = reach(call, id);
         const length = request.headers.get('content-length');
-        const { draft, files } = await draftOf(() => request.formData(), length ? Number(length) : null);
+        const { draft, files } = await draftOf(
+          () => request.formData(),
+          length ? Number(length) : null,
+        );
         const saved = await sending().saveDraft(row, draft, files);
         const result = await sending().send(row, saved.id, call.actorId, null);
         return json(result);

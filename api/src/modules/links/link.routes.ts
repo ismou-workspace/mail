@@ -4,8 +4,8 @@ import { MAILBOX_TYPE_ID } from '@ismou-workspace/mail-contracts';
 import {
   MAIL_API_PATHS,
   type MailLink,
-  MailLinkDiscoveryRequestSchema,
   type MailLinkDiscovery,
+  MailLinkDiscoveryRequestSchema,
   MailLinkInputSchema,
   type MailLinkList,
   type MailLinkTest,
@@ -54,7 +54,11 @@ export function createLinkRoutes({
 
   async function test(input: LinkInput & { password: string }): Promise<MailLinkTest> {
     const [imap, smtp] = await Promise.all([
-      connectImap({ endpoint: input.imap, username: input.username, password: input.password }).then(
+      connectImap({
+        endpoint: input.imap,
+        username: input.username,
+        password: input.password,
+      }).then(
         async (client) => {
           await client.logout().catch(() => client.close());
           return { ok: true, message: null };
@@ -83,7 +87,10 @@ export function createLinkRoutes({
   }
 
   function requireTested(result: MailLinkTest) {
-    const failure = [result.imap.ok ? null : `IMAP: ${result.imap.message}`, result.smtp.ok ? null : `SMTP: ${result.smtp.message}`]
+    const failure = [
+      result.imap.ok ? null : `IMAP: ${result.imap.message}`,
+      result.smtp.ok ? null : `SMTP: ${result.smtp.message}`,
+    ]
       .filter(Boolean)
       .join(' ');
     if (failure) throw new HTTPException(422, { message: failure });
@@ -97,27 +104,46 @@ export function createLinkRoutes({
         .map(mailboxes.linkView);
       return context.json({ links } satisfies MailLinkList);
     })
-    .post(MAIL_API_PATHS.linkDiscovery, writeMail, validate('json', MailLinkDiscoveryRequestSchema), async (context) => {
-      const discovery = await discoverServers(context.req.valid('json').address, { dns, fetch });
-      return context.json(discovery satisfies MailLinkDiscovery);
-    })
-    .post(MAIL_API_PATHS.linkTest, writeMail, validate('json', MailLinkInputSchema), async (context) => {
-      const input = context.req.valid('json');
-      if (!input.password) throw new HTTPException(400, { message: 'The password is needed to try.' });
-      return context.json((await test({ ...input, password: input.password })) satisfies MailLinkTest);
-    })
-    .post(MAIL_API_PATHS.links, writeMail, validate('json', MailLinkInputSchema), async (context) => {
-      const input = context.req.valid('json');
-      if (!input.password) throw new HTTPException(400, { message: 'The password is needed to link.' });
-      const accountId = context.get('current').account.id;
-      const address = input.address.toLowerCase();
-      if (mailboxes.owned(accountId).some((row) => row.address === address)) {
-        throw new HTTPException(409, { message: 'This mailbox is already yours here.' });
-      }
-      requireTested(await test({ ...input, password: input.password }));
-      const row = mailboxes.link(accountId, { ...input, password: input.password });
-      return context.json(mailboxes.linkView(row) satisfies MailLink, 201);
-    })
+    .post(
+      MAIL_API_PATHS.linkDiscovery,
+      writeMail,
+      validate('json', MailLinkDiscoveryRequestSchema),
+      async (context) => {
+        const discovery = await discoverServers(context.req.valid('json').address, { dns, fetch });
+        return context.json(discovery satisfies MailLinkDiscovery);
+      },
+    )
+    .post(
+      MAIL_API_PATHS.linkTest,
+      writeMail,
+      validate('json', MailLinkInputSchema),
+      async (context) => {
+        const input = context.req.valid('json');
+        if (!input.password)
+          throw new HTTPException(400, { message: 'The password is needed to try.' });
+        return context.json(
+          (await test({ ...input, password: input.password })) satisfies MailLinkTest,
+        );
+      },
+    )
+    .post(
+      MAIL_API_PATHS.links,
+      writeMail,
+      validate('json', MailLinkInputSchema),
+      async (context) => {
+        const input = context.req.valid('json');
+        if (!input.password)
+          throw new HTTPException(400, { message: 'The password is needed to link.' });
+        const accountId = context.get('current').account.id;
+        const address = input.address.toLowerCase();
+        if (mailboxes.owned(accountId).some((row) => row.address === address)) {
+          throw new HTTPException(409, { message: 'This mailbox is already yours here.' });
+        }
+        requireTested(await test({ ...input, password: input.password }));
+        const row = mailboxes.link(accountId, { ...input, password: input.password });
+        return context.json(mailboxes.linkView(row) satisfies MailLink, 201);
+      },
+    )
     .put(MAIL_API_PATHS.link, writeMail, validate('json', MailLinkInputSchema), async (context) => {
       const accountId = context.get('current').account.id;
       const row = ownLink(accountId, context.req.param('linkId'));

@@ -149,16 +149,12 @@
       "indexes": {
         "app_sessions_expires_at_index": {
           "name": "app_sessions_expires_at_index",
-          "columns": [
-            "expires_at"
-          ],
+          "columns": ["expires_at"],
           "isUnique": false
         },
         "app_sessions_sid_index": {
           "name": "app_sessions_sid_index",
-          "columns": [
-            "sid"
-          ],
+          "columns": ["sid"],
           "isUnique": false
         }
       },
@@ -324,9 +320,7 @@
       "indexes": {
         "domains_name_unique": {
           "name": "domains_name_unique",
-          "columns": [
-            "name"
-          ],
+          "columns": ["name"],
           "isUnique": true
         }
       },
@@ -384,9 +378,7 @@
       "indexes": {
         "folders_mailbox_index": {
           "name": "folders_mailbox_index",
-          "columns": [
-            "mailbox_id"
-          ],
+          "columns": ["mailbox_id"],
           "isUnique": false
         }
       },
@@ -394,13 +386,9 @@
         "folders_mailbox_id_mailboxes_id_fk": {
           "name": "folders_mailbox_id_mailboxes_id_fk",
           "tableFrom": "folders",
-          "columnsFrom": [
-            "mailbox_id"
-          ],
+          "columnsFrom": ["mailbox_id"],
           "tableTo": "mailboxes",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -535,16 +523,12 @@
       "indexes": {
         "mailboxes_owner_index": {
           "name": "mailboxes_owner_index",
-          "columns": [
-            "owner_id"
-          ],
+          "columns": ["owner_id"],
           "isUnique": false
         },
         "mailboxes_hosted_address_index": {
           "name": "mailboxes_hosted_address_index",
-          "columns": [
-            "address"
-          ],
+          "columns": ["address"],
           "where": "\"mailboxes\".\"source\" = 'hosted'",
           "isUnique": true
         }
@@ -792,49 +776,32 @@
       "indexes": {
         "messages_folder_date_index": {
           "name": "messages_folder_date_index",
-          "columns": [
-            "mailbox_id",
-            "folder_id",
-            "date"
-          ],
+          "columns": ["mailbox_id", "folder_id", "date"],
           "isUnique": false
         },
         "messages_mailbox_date_index": {
           "name": "messages_mailbox_date_index",
-          "columns": [
-            "mailbox_id",
-            "date"
-          ],
+          "columns": ["mailbox_id", "date"],
           "isUnique": false
         },
         "messages_thread_index": {
           "name": "messages_thread_index",
-          "columns": [
-            "mailbox_id",
-            "thread_id"
-          ],
+          "columns": ["mailbox_id", "thread_id"],
           "isUnique": false
         },
         "messages_message_id_index": {
           "name": "messages_message_id_index",
-          "columns": [
-            "mailbox_id",
-            "message_id"
-          ],
+          "columns": ["mailbox_id", "message_id"],
           "isUnique": false
         },
         "messages_scheduled_index": {
           "name": "messages_scheduled_index",
-          "columns": [
-            "scheduled_at"
-          ],
+          "columns": ["scheduled_at"],
           "isUnique": false
         },
         "messages_trashed_index": {
           "name": "messages_trashed_index",
-          "columns": [
-            "trashed_at"
-          ],
+          "columns": ["trashed_at"],
           "isUnique": false
         }
       },
@@ -842,13 +809,9 @@
         "messages_mailbox_id_mailboxes_id_fk": {
           "name": "messages_mailbox_id_mailboxes_id_fk",
           "tableFrom": "messages",
-          "columnsFrom": [
-            "mailbox_id"
-          ],
+          "columnsFrom": ["mailbox_id"],
           "tableTo": "mailboxes",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
@@ -927,9 +890,7 @@
       "indexes": {
         "outbound_queue_next_index": {
           "name": "outbound_queue_next_index",
-          "columns": [
-            "next_attempt_at"
-          ],
+          "columns": ["next_attempt_at"],
           "isUnique": false
         }
       },
@@ -982,23 +943,16 @@
         "outbound_recipients_queue_id_outbound_queue_id_fk": {
           "name": "outbound_recipients_queue_id_outbound_queue_id_fk",
           "tableFrom": "outbound_recipients",
-          "columnsFrom": [
-            "queue_id"
-          ],
+          "columnsFrom": ["queue_id"],
           "tableTo": "outbound_queue",
-          "columnsTo": [
-            "id"
-          ],
+          "columnsTo": ["id"],
           "onUpdate": "no action",
           "onDelete": "cascade"
         }
       },
       "compositePrimaryKeys": {
         "outbound_recipients_queue_id_address_pk": {
-          "columns": [
-            "queue_id",
-            "address"
-          ],
+          "columns": ["queue_id", "address"],
           "name": "outbound_recipients_queue_id_address_pk"
         }
       },
@@ -1058,10 +1012,7 @@
       "foreignKeys": {},
       "compositePrimaryKeys": {
         "send_counts_mailbox_id_day_pk": {
-          "columns": [
-            "mailbox_id",
-            "day"
-          ],
+          "columns": ["mailbox_id", "day"],
           "name": "send_counts_mailbox_id_day_pk"
         }
       },

@@ -12,11 +12,16 @@ import type { z } from 'zod';
 import type { UploadedFile } from '../messages/sending.service';
 
 /** What a consumer sent, validated with the type package's schema: a 400 saying what is wrong. */
-export function parseOrRefuse<Schema extends z.ZodType>(schema: Schema, value: unknown): z.output<Schema> {
+export function parseOrRefuse<Schema extends z.ZodType>(
+  schema: Schema,
+  value: unknown,
+): z.output<Schema> {
   const parsed = schema.safeParse(value);
   if (parsed.success) return parsed.data;
   const message = parsed.error.issues
-    .map((issue) => (issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message))
+    .map((issue) =>
+      issue.path.length ? `${issue.path.join('.')}: ${issue.message}` : issue.message,
+    )
     .join('; ');
   throw new HTTPException(400, { message });
 }
@@ -44,7 +49,8 @@ export async function draftOf(
   form: () => Promise<FormData>,
   contentLength: number | null,
 ): Promise<{ draft: ParsedMailDraft; files: UploadedFile[] }> {
-  if (contentLength !== null && contentLength > UPLOAD_LIMIT) throw uploadTooLarge(UPLOAD_LIMIT, TOO_LARGE);
+  if (contentLength !== null && contentLength > UPLOAD_LIMIT)
+    throw uploadTooLarge(UPLOAD_LIMIT, TOO_LARGE);
   const body = await form().catch(() => {
     throw new HTTPException(400, {
       message: `Expected a form: the draft as \`${MAIL_DRAFT_PART}\`, its files as \`${MAIL_FILE_PART}\`.`,
@@ -52,7 +58,8 @@ export async function draftOf(
   });
   const part = body.get(MAIL_DRAFT_PART);
   const text = typeof part === 'string' ? part : part instanceof Blob ? await part.text() : null;
-  if (text === null) throw new HTTPException(400, { message: `Expected the draft as \`${MAIL_DRAFT_PART}\`.` });
+  if (text === null)
+    throw new HTTPException(400, { message: `Expected the draft as \`${MAIL_DRAFT_PART}\`.` });
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -66,7 +73,11 @@ export async function draftOf(
     if (!(entry instanceof File)) continue;
     total += entry.size;
     if (total > MAIL_MAX_MESSAGE_BYTES) throw uploadTooLarge(MAIL_MAX_MESSAGE_BYTES, TOO_LARGE);
-    files.push({ name: entry.name || 'file', type: entry.type, bytes: new Uint8Array(await entry.arrayBuffer()) });
+    files.push({
+      name: entry.name || 'file',
+      type: entry.type,
+      bytes: new Uint8Array(await entry.arrayBuffer()),
+    });
   }
   return { draft, files };
 }
@@ -74,4 +85,5 @@ export async function draftOf(
 /** The same, from a provider's input. */
 export const draftOfInput = (input: ProviderInput) => draftOf(() => input.formData(), null);
 
-export const isMultipart = (contentType: string | null) => contentType?.startsWith('multipart/form-data') ?? false;
+export const isMultipart = (contentType: string | null) =>
+  contentType?.startsWith('multipart/form-data') ?? false;

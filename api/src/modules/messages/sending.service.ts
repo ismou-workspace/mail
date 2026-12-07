@@ -23,7 +23,12 @@ import { attachmentOf, summarize } from './message-parsing';
 import { withoutHeaders } from './raw-headers';
 
 /** Servers that file what they send in the sent folder themselves: appending would copy it twice. */
-const SAVES_SENT_ITSELF = ['smtp.gmail.com', 'smtp.googlemail.com', 'smtp.office365.com', 'smtp-mail.outlook.com'];
+const SAVES_SENT_ITSELF = [
+  'smtp.gmail.com',
+  'smtp.googlemail.com',
+  'smtp.office365.com',
+  'smtp-mail.outlook.com',
+];
 
 export interface SendingServiceOptions {
   messages: MessageRepository;
@@ -35,7 +40,11 @@ export interface SendingServiceOptions {
   canSend: (mailbox: MailboxRow) => boolean;
   activity?: CoreActivityClient;
   logger?: Logger;
-  smtp?: (target: SmtpTarget, envelope: { from: string; to: string[] }, raw: Buffer) => ReturnType<typeof smtpSend>;
+  smtp?: (
+    target: SmtpTarget,
+    envelope: { from: string; to: string[] },
+    raw: Buffer,
+  ) => ReturnType<typeof smtpSend>;
   now?: () => Date;
 }
 
@@ -66,8 +75,10 @@ export function createSendingService({
 }: SendingServiceOptions) {
   function draftOf(mailbox: MailboxRow, id: string): MessageRow {
     const row = messages.find(id);
-    if (!row || row.mailboxId !== mailbox.id) throw new HTTPException(404, { message: 'No such message.' });
-    if (!row.draft) throw new HTTPException(400, { message: 'Only a draft can be changed or sent.' });
+    if (!row || row.mailboxId !== mailbox.id)
+      throw new HTTPException(404, { message: 'No such message.' });
+    if (!row.draft)
+      throw new HTTPException(400, { message: 'Only a draft can be changed or sent.' });
     return row;
   }
 
@@ -90,7 +101,9 @@ export function createSendingService({
         const content =
           'attachment' in backend && parseImapMessageId(source)
             ? await backend.attachment(source, summary.id)
-            : await backend.raw(source).then((raw) => (raw ? attachmentOf(raw, summary.id) : undefined));
+            : await backend
+                .raw(source)
+                .then((raw) => (raw ? attachmentOf(raw, summary.id) : undefined));
         if (!content) continue;
         wanted.delete(summary.id);
         kept.push({
@@ -114,7 +127,9 @@ export function createSendingService({
     ): Promise<MessageView> {
       const from = draft.from.toLowerCase();
       if (!mailboxes.sendingAddresses(mailbox).includes(from)) {
-        throw new HTTPException(400, { message: 'It can only be sent from the mailbox or one of its aliases.' });
+        throw new HTTPException(400, {
+          message: 'It can only be sent from the mailbox or one of its aliases.',
+        });
       }
       if (draft.to.length + draft.cc.length + draft.bcc.length > MAIL_RECIPIENTS_MAX) {
         throw new HTTPException(400, { message: `At most ${MAIL_RECIPIENTS_MAX} recipients.` });
@@ -126,8 +141,16 @@ export function createSendingService({
         throw new HTTPException(400, { message: 'The message it answers is not in this mailbox.' });
       }
       const attachments = [
-        ...(await keptAttachments(mailbox, [existing?.id ?? null, draft.forwardOf], draft.keepAttachments)),
-        ...files.map((file) => ({ name: file.name, contentType: file.type || 'application/octet-stream', content: file.bytes })),
+        ...(await keptAttachments(
+          mailbox,
+          [existing?.id ?? null, draft.forwardOf],
+          draft.keepAttachments,
+        )),
+        ...files.map((file) => ({
+          name: file.name,
+          contentType: file.type || 'application/octet-stream',
+          content: file.bytes,
+        })),
       ];
       const composed = await composeMessage({
         draft: { ...draft, from },
@@ -160,7 +183,12 @@ export function createSendingService({
     },
 
     /** Sends a draft now, or schedules it. */
-    async send(mailbox: MailboxRow, draftId: string, actorId: string, at: Date | null): Promise<MailSendResult> {
+    async send(
+      mailbox: MailboxRow,
+      draftId: string,
+      actorId: string,
+      at: Date | null,
+    ): Promise<MailSendResult> {
       const row = draftOf(mailbox, draftId);
       if (at && at.getTime() > now().getTime() + 30_000) {
         messages.update(row.id, { scheduledAt: at, scheduledBy: actorId });
@@ -170,21 +198,29 @@ export function createSendingService({
     },
 
     async sendNow(mailbox: MailboxRow, row: MessageRow, actorId: string): Promise<MailSendResult> {
-      const recipients = [...new Set([...row.to, ...row.cc, ...row.bcc].map(({ address }) => address.toLowerCase()))];
-      if (recipients.length === 0) throw new HTTPException(400, { message: 'The message has no recipient.' });
+      const recipients = [
+        ...new Set([...row.to, ...row.cc, ...row.bcc].map(({ address }) => address.toLowerCase())),
+      ];
+      if (recipients.length === 0)
+        throw new HTTPException(400, { message: 'The message has no recipient.' });
       const from = row.from?.address.toLowerCase();
       if (!from || !mailboxes.sendingAddresses(mailbox).includes(from)) {
-        throw new HTTPException(400, { message: 'It can only be sent from the mailbox or one of its aliases.' });
+        throw new HTTPException(400, {
+          message: 'It can only be sent from the mailbox or one of its aliases.',
+        });
       }
       const raw = await messages.raw(row.id);
       const outgoing = withoutHeaders(raw, ['bcc']);
       let sentId: string;
       if (mailbox.source === 'hosted') {
         if (!canSend(mailbox)) {
-          throw new HTTPException(409, { message: "The mailbox's domain doesn't check: it can't send for now." });
+          throw new HTTPException(409, {
+            message: "The mailbox's domain doesn't check: it can't send for now.",
+          });
         }
         const signed = await outbound.sign(outgoing, from);
-        if (!signed) throw new HTTPException(409, { message: "The sender's domain can't send for now." });
+        if (!signed)
+          throw new HTTPException(409, { message: "The sender's domain can't send for now." });
         outbound.reserve(mailbox.id, recipients.length);
         const local: MailboxRow[] = [];
         const unknown: string[] = [];
@@ -215,7 +251,13 @@ export function createSendingService({
         }
         if (local.length > 0) await delivery.deliver({ raw: signed, mailboxes: local });
         if (remote.length > 0) {
-          await outbound.enqueue({ mailboxId: mailbox.id, envelopeFrom: from, recipients: remote, subject: row.subject, raw: signed });
+          await outbound.enqueue({
+            mailboxId: mailbox.id,
+            envelopeFrom: from,
+            recipients: remote,
+            subject: row.subject,
+            raw: signed,
+          });
         }
         if (unknown.length > 0) {
           const notice = await deliveryNotice({
@@ -223,7 +265,10 @@ export function createSendingService({
             hostname: settings.hostname(),
             to: from,
             subject: row.subject,
-            recipients: unknown.map((address) => ({ address, error: '550 5.1.1 No such mailbox here.' })),
+            recipients: unknown.map((address) => ({
+              address,
+              error: '550 5.1.1 No such mailbox here.',
+            })),
             original: outgoing,
           });
           await delivery.notify(mailbox.id, notice);
@@ -231,7 +276,9 @@ export function createSendingService({
       } else {
         const password = mailboxes.passwordOf(mailbox);
         if (!mailbox.smtp || !mailbox.username || !password) {
-          throw new HTTPException(409, { message: "This mailbox's password must be entered again." });
+          throw new HTTPException(409, {
+            message: "This mailbox's password must be entered again.",
+          });
         }
         try {
           const result = await smtp(
@@ -247,10 +294,15 @@ export function createSendingService({
             outgoing,
           );
           if (result.accepted.length === 0) {
-            throw new SmtpError(result.rejected[0]?.response ?? 'Every recipient was refused.', true);
+            throw new SmtpError(
+              result.rejected[0]?.response ?? 'Every recipient was refused.',
+              true,
+            );
           }
         } catch (error) {
-          throw new HTTPException(502, { message: `The mailbox's server refused to send: ${(error as Error).message}` });
+          throw new HTTPException(502, {
+            message: `The mailbox's server refused to send: ${(error as Error).message}`,
+          });
         }
         sentId = row.id;
         if (!SAVES_SENT_ITSELF.includes(mailbox.smtp.host)) {

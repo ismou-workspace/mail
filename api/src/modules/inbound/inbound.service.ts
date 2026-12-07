@@ -113,7 +113,10 @@ export function createInboundService({
       const dmarc = result.dmarc || null;
       const dmarcResult = dmarc?.status.result;
       if (dmarcResult === 'fail' && dmarc?.policy === 'reject') {
-        return { code: 550, message: "5.7.1 The sender's domain asks to reject this message (DMARC)." };
+        return {
+          code: 550,
+          message: "5.7.1 The sender's domain asks to reject this message (DMARC).",
+        };
       }
       const dkimPasses = result.dkim.results.some((entry) => entry.status.result === 'pass');
       const authentication: MailAuthentication = {
@@ -141,7 +144,8 @@ export function createInboundService({
           },
           fetch,
         );
-        if (verdict === 'reject') return { code: 550, message: '5.7.1 The message looks like spam.' };
+        if (verdict === 'reject')
+          return { code: 550, message: '5.7.1 The message looks like spam.' };
         spam ||= verdict === 'spam';
       }
       // Every copy needs room: a full mailbox refuses for itself (the others still get it).

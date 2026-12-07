@@ -22,7 +22,11 @@ export function senderMatches(address: string, entries: readonly string[]): bool
 export function createPreferencesService(database: MailDatabase) {
   return {
     get(accountId: string): MailPreferences {
-      const row = database.select().from(preferences).where(eq(preferences.accountId, accountId)).get();
+      const row = database
+        .select()
+        .from(preferences)
+        .where(eq(preferences.accountId, accountId))
+        .get();
       return { ...DEFAULT_MAIL_PREFERENCES, ...row?.data };
     },
 

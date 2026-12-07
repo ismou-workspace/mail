@@ -11,7 +11,9 @@ import { loadMailConfig } from './mail.config';
 const logger = createLogger({ name: 'mail-api' });
 const config = loadMailConfig();
 const { database, close } = openMailDatabase(config);
-const secrets = createSecretBox(loadSecretKey({ databasePath: config.databasePath, key: config.secretKey }));
+const secrets = createSecretBox(
+  loadSecretKey({ databasePath: config.databasePath, key: config.secretKey }),
+);
 const mail = await createMailApp({ database, config, secrets, logger });
 startHttpServer({
   app: mail.app,

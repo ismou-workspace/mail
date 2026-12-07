@@ -9,7 +9,13 @@ export type SpamVerdict = 'reject' | 'spam' | 'clean';
 export async function rspamdVerdict(
   url: string,
   raw: Buffer,
-  context: { ip: string; helo: string; from: string; recipients: readonly string[]; hostname: string },
+  context: {
+    ip: string;
+    helo: string;
+    from: string;
+    recipients: readonly string[];
+    hostname: string;
+  },
   fetch: typeof globalThis.fetch = globalThis.fetch,
 ): Promise<SpamVerdict> {
   const headers = new Headers({
@@ -29,7 +35,8 @@ export async function rspamdVerdict(
     if (!response.ok) return 'clean';
     const { action } = (await response.json()) as { action?: string };
     if (action === 'reject') return 'reject';
-    if (action === 'add header' || action === 'rewrite subject' || action === 'soft reject') return 'spam';
+    if (action === 'add header' || action === 'rewrite subject' || action === 'soft reject')
+      return 'spam';
     return 'clean';
   } catch {
     return 'clean';

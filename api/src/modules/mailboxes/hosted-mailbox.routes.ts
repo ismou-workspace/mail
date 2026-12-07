@@ -27,7 +27,7 @@ export function createHostedMailboxRoutes({
 }) {
   function hostedMailbox(id: string) {
     const row = mailboxes.find(id);
-    if (!row || row.source !== 'hosted') throw new HTTPException(404, { message: 'No such mailbox.' });
+    if (row?.source !== 'hosted') throw new HTTPException(404, { message: 'No such mailbox.' });
     return row;
   }
 
@@ -42,7 +42,10 @@ export function createHostedMailboxRoutes({
       requireAdministrator,
       validate('json', MailHostedMailboxCreationSchema),
       (context) => {
-        const row = mailboxes.createHosted(context.req.valid('json'), context.get('current').account.id);
+        const row = mailboxes.createHosted(
+          context.req.valid('json'),
+          context.get('current').account.id,
+        );
         return context.json(mailboxes.hostedView(row) satisfies MailHostedMailbox, 201);
       },
     )
@@ -53,14 +56,17 @@ export function createHostedMailboxRoutes({
       (context) => {
         const row = hostedMailbox(context.req.param('mailboxId'));
         return context.json(
-          mailboxes.hostedView(mailboxes.updateHosted(row.id, context.req.valid('json'))) satisfies MailHostedMailbox,
+          mailboxes.hostedView(
+            mailboxes.updateHosted(row.id, context.req.valid('json')),
+          ) satisfies MailHostedMailbox,
         );
       },
     )
     .delete(MAIL_API_PATHS.hostedMailbox, requireAdministrator, async (context) => {
       const row = hostedMailbox(context.req.param('mailboxId'));
       const domain = row.domainId ? domains.find(row.domainId) : undefined;
-      if (domain?.postmasterMailboxId === row.id) domains.update(domain.id, { postmasterMailboxId: null });
+      if (domain?.postmasterMailboxId === row.id)
+        domains.update(domain.id, { postmasterMailboxId: null });
       forget(row.id);
       await mailboxes.delete(row.id, context.get('current').account.id);
       return context.body(null, 204);

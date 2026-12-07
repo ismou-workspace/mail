@@ -139,7 +139,7 @@ export function createServerSettingsService({
     /** Writes the first settings (a certificate of its own) when there are none yet. */
     async init(): Promise<ServerSettings> {
       const existing = load();
-      if (existing && existing.certificate.key) {
+      if (existing?.certificate.key) {
         cached = existing;
         return existing;
       }

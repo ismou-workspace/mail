@@ -113,7 +113,7 @@ async function checkSpf(
       draft,
       'ok',
       found,
-      "Mail leaves through the relay: make sure the record allows it (its SPF include, if it gives one, rather than a:).",
+      'Mail leaves through the relay: make sure the record allows it (its SPF include, if it gives one, rather than a:).',
     );
   }
   const senders = [...addresses.ipv4, ...addresses.ipv6];
@@ -222,7 +222,14 @@ async function checkReverse(
   if (settings.outbound === 'relay') {
     return [
       record(
-        { kind: 'reverse-dns', required: true, type: 'PTR', name: '', value: hostname, priority: null },
+        {
+          kind: 'reverse-dns',
+          required: true,
+          type: 'PTR',
+          name: '',
+          value: hostname,
+          priority: null,
+        },
         'skipped',
         [],
         'Mail leaves through the relay: its reverse DNS is its own.',
@@ -232,7 +239,14 @@ async function checkReverse(
   if (senders.length === 0) {
     return [
       record(
-        { kind: 'reverse-dns', required: true, type: 'PTR', name: '', value: hostname, priority: null },
+        {
+          kind: 'reverse-dns',
+          required: true,
+          type: 'PTR',
+          name: '',
+          value: hostname,
+          priority: null,
+        },
         'error',
         [],
         "The server's host name has no address: its reverse DNS can't be checked.",
@@ -318,21 +332,35 @@ async function checkMtaSts(dns: DnsResolver, domain: string, hostname: string | 
     );
   }
   try {
-    const result = await getPolicy(domain, null, { resolver: mailauthResolver(dns), timeout: 10_000 });
+    const result = await getPolicy(domain, null, {
+      resolver: mailauthResolver(dns),
+      timeout: 10_000,
+    });
     if (result.status === 'errored' || result.status === 'not_found') {
-      return record(draft, 'error', found, `Its policy file can't be read at https://mta-sts.${domain}/.well-known/mta-sts.txt.`);
+      return record(
+        draft,
+        'error',
+        found,
+        `Its policy file can't be read at https://mta-sts.${domain}/.well-known/mta-sts.txt.`,
+      );
     }
     const mx = result.policy.mx ?? [];
     const coversHost =
       hostname !== null &&
       mx.some((pattern) =>
         pattern.startsWith('*.')
-          ? hostname.endsWith(pattern.slice(1)) && hostname.split('.').length === pattern.split('.').length
+          ? hostname.endsWith(pattern.slice(1)) &&
+            hostname.split('.').length === pattern.split('.').length
           : normalizeName(pattern) === hostname,
       );
     return coversHost
       ? record(draft, 'ok', found, `Mode ${result.policy.mode}.`)
-      : record(draft, 'error', found, `The policy's mx lines don't name ${hostname ?? 'the host'}.`);
+      : record(
+          draft,
+          'error',
+          found,
+          `The policy's mx lines don't name ${hostname ?? 'the host'}.`,
+        );
   } catch (error) {
     return record(draft, 'error', found, (error as Error).message);
   }

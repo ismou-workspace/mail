@@ -12,8 +12,8 @@ import { HTTPException } from 'hono/http-exception';
 import type { MailDatabase } from '../../database/mail-database';
 import type { DnsResolver } from '../dns/dns-resolver';
 import type { ServerSettingsService } from '../settings/server-settings.service';
-import { checkDomainRecords, requiredRecordsPass } from './domain-checks';
 import { domains } from './domain.entity';
+import { checkDomainRecords, requiredRecordsPass } from './domain-checks';
 
 type DomainRow = typeof domains.$inferSelect;
 
@@ -143,7 +143,12 @@ export function createDomainService({
     }
     const passes = requiredRecordsPass(changes.records ?? records);
     if (passes) {
-      changes = { ...changes, status: 'verified', verifiedAt: row.verifiedAt ?? at, failingSince: null };
+      changes = {
+        ...changes,
+        status: 'verified',
+        verifiedAt: row.verifiedAt ?? at,
+        failingSince: null,
+      };
     } else if (row.status === 'verified' || row.status === 'degraded') {
       changes = { ...changes, status: 'degraded', failingSince: row.failingSince ?? at };
     } else {
@@ -186,7 +191,10 @@ export function createDomainService({
       return database.select().from(domains).where(eq(domains.status, 'verified')).all();
     },
 
-    async create(input: MailDomainCreation & { name: string }, actorId: string): Promise<MailDomain> {
+    async create(
+      input: MailDomainCreation & { name: string },
+      actorId: string,
+    ): Promise<MailDomain> {
       const name = input.name.toLowerCase();
       if (this.findByName(name)) {
         throw new HTTPException(409, { message: 'This domain is already set up.' });

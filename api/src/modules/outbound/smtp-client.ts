@@ -35,7 +35,10 @@ export class SmtpError extends Error {
 function errorOf(error: unknown): SmtpError {
   const failure = error as { responseCode?: number; response?: string; message?: string };
   const code = failure.responseCode ?? 0;
-  return new SmtpError(failure.response ?? failure.message ?? 'The server failed.', code >= 500 && code < 600);
+  return new SmtpError(
+    failure.response ?? failure.message ?? 'The server failed.',
+    code >= 500 && code < 600,
+  );
 }
 
 function open(target: SmtpTarget): Promise<SMTPConnection> {
@@ -87,7 +90,11 @@ export async function smtpSend(
         if (error) {
           // Every recipient refused: the server's answer for them all.
           const failure = errorOf(error);
-          const rejectedErrors = (error as { rejectedErrors?: { recipient?: string; response?: string; responseCode?: number }[] }).rejectedErrors;
+          const rejectedErrors = (
+            error as {
+              rejectedErrors?: { recipient?: string; response?: string; responseCode?: number }[];
+            }
+          ).rejectedErrors;
           if (rejectedErrors?.length) {
             resolve({
               accepted: [],
@@ -106,9 +113,9 @@ export async function smtpSend(
         resolve({
           accepted: info?.accepted ?? [],
           rejected: (info?.rejected ?? []).map((address) => {
-            const found = errors.find((entry) => (entry as { recipient?: string }).recipient === address) as
-              | { response?: string; responseCode?: number }
-              | undefined;
+            const found = errors.find(
+              (entry) => (entry as { recipient?: string }).recipient === address,
+            ) as { response?: string; responseCode?: number } | undefined;
             return {
               address,
               response: found?.response ?? 'Refused.',
