@@ -43,6 +43,12 @@ export const MAIL_API_PATHS = {
   image: '/api/mail/image',
 } as const;
 
+/** The web client's pages of a mailbox and of a message (each entity's `url`), any provider's. */
+export const MAIL_PAGE_PATHS = {
+  mailbox: '/mailboxes/:providerId/:ownerId/:mailboxId',
+  message: '/messages/:providerId/:ownerId/:messageId',
+} as const;
+
 const HostnameSchema = z
   .string()
   .trim()

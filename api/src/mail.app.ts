@@ -1,0 +1,267 @@
+import { type CoreActivityClient, createPlatform, type PlatformConfig } from '@ismou-workspace/app-server';
+import { createApiApp, type Logger, type SecretBox } from '@ismou-workspace/server-kit';
+import { appFaviconSvg } from '@ismou-workspace/ui/brand';
+import type { MailDatabase } from './database/mail-database';
+import type { MailConfig } from './mail.config';
+import { mailManifest } from './mail.manifest';
+import { createSystemDnsResolver, type DnsResolver } from './modules/dns/dns-resolver';
+import { createDomainRoutes } from './modules/domains/domain.routes';
+import { createDomainService } from './modules/domains/domain.service';
+import { createImageRoutes } from './modules/images/image.routes';
+import type { fetchRemoteImage } from './modules/images/remote-image';
+import { connectImap, createImapPool, type ImapConnector } from './modules/imap/imap-pool';
+import { createDeliveryService } from './modules/inbound/delivery.service';
+import { createInboundService } from './modules/inbound/inbound.service';
+import { createSmtpListener } from './modules/inbound/smtp-listener';
+import { startJobs } from './modules/jobs/scheduler';
+import { createLinkRoutes } from './modules/links/link.routes';
+import { createHostedMailboxRoutes } from './modules/mailboxes/hosted-mailbox.routes';
+import { createMailboxService } from './modules/mailboxes/mailbox.service';
+import { createMessageRepository } from './modules/messages/message.repository';
+import { createSendingService } from './modules/messages/sending.service';
+import { createOutboundService, type OutboundServiceOptions, type SmtpSender } from './modules/outbound/outbound.service';
+import { createQueueRoutes } from './modules/outbound/queue.routes';
+import type { smtpCheck } from './modules/outbound/smtp-client';
+import { createAccountRoutes } from './modules/preferences/account.routes';
+import { createPreferencesService } from './modules/preferences/preferences.service';
+import { createBackends } from './modules/providers/backends';
+import { createMailboxProviders } from './modules/providers/mailbox.providers';
+import { createMessageProviders } from './modules/providers/message.providers';
+import type { canConnect } from './modules/settings/server-checks';
+import { createServerRoutes } from './modules/settings/server.routes';
+import { createServerSettingsService } from './modules/settings/server-settings.service';
+import { createMessageStore, type MessageStore } from './modules/store/message-store';
+
+const MINUTE_MS = 60 * 1000;
+/** Messages in the trash or the spam are deleted for good after this long. */
+const TRASH_KEEP_MS = 30 * 24 * 60 * MINUTE_MS;
+
+export interface MailAppOptions {
+  database: MailDatabase;
+  config: MailConfig;
+  /** Seals passwords and keys in the database (`loadSecretKey`). */
+  secrets: SecretBox;
+  logger?: Logger;
+  /** Replaces the activity reporting to the core (tests). */
+  activity?: CoreActivityClient;
+  /** Outbound HTTP to the core (tests). */
+  fetch?: typeof globalThis.fetch;
+  /** Outbound HTTP elsewhere: autoconfig files, rspamd (tests). */
+  webFetch?: typeof globalThis.fetch;
+  dns?: DnsResolver;
+  store?: MessageStore;
+  connectImap?: ImapConnector;
+  smtp?: SmtpSender;
+  smtpCheck?: typeof smtpCheck;
+  canConnect?: typeof canConnect;
+  mtaStsPolicy?: OutboundServiceOptions['mtaStsPolicy'];
+  fetchImage?: typeof fetchRemoteImage;
+  /** Receives mail (port from the settings, or this one: 0 in tests). `false`: doesn't (tests). */
+  listen?: boolean | { port: number; host?: string };
+  /** Runs the background jobs (delivery, checks, scheduled messages). Off in tests. */
+  jobs?: boolean;
+  now?: () => Date;
+}
+
+/** What `@ismou-workspace/app-server` needs to know about the mail app. */
+export function mailPlatformConfig(config: MailConfig, fetch?: typeof globalThis.fetch): PlatformConfig {
+  return {
+    appUrl: config.publicUrl,
+    coreUrl: config.coreUrl,
+    coreInternalUrl: config.coreInternalUrl,
+    manifest: mailManifest,
+    icon: appFaviconSvg('mail'),
+    fetch,
+  };
+}
+
+/**
+ * Composition root of the mail app: its mail server (receiving, sending, the domains' checks),
+ * its mailboxes and messages served to the core as a provider, and the rest of its API (the
+ * server's settings, domains, hosted mailboxes, the queue, links, preferences, pictures).
+ */
+export async function createMailApp(options: MailAppOptions) {
+  const { database, config, secrets, logger, fetch, now } = options;
+  const dns = options.dns ?? createSystemDnsResolver();
+  const store = options.store ?? createMessageStore(config.storePath);
+  const imapConnector = options.connectImap ?? connectImap;
+
+  const settings = createServerSettingsService({ database, secrets, defaultSmtpPort: config.smtpPort });
+  await settings.init();
+  const messages = createMessageRepository(database, store);
+  const pool = createImapPool({ connect: imapConnector, logger });
+
+  let activity: CoreActivityClient | undefined = options.activity;
+  const reporting: CoreActivityClient = { record: (report) => activity?.record(report) ?? Promise.resolve() };
+
+  const mailboxes = createMailboxService({
+    database,
+    secrets,
+    messages,
+    domains: () => domains,
+    activity: reporting,
+    onDeleted: (mailboxId) => pool.release(mailboxId),
+  });
+  const domains = createDomainService({
+    database,
+    secrets,
+    dns,
+    settings,
+    activity: reporting,
+    logger,
+    mailboxCounts: () => mailboxes.countsByDomain(),
+    isMailboxOfDomain: (mailboxId, domainId) => mailboxes.find(mailboxId)?.domainId === domainId,
+    now,
+  });
+  const preferences = createPreferencesService(database);
+  const backends = createBackends({ messages, mailboxes, pool });
+  const delivery = createDeliveryService({ messages, mailboxes, preferences });
+  const outbound = createOutboundService({
+    database,
+    store,
+    dns,
+    settings,
+    domains,
+    notify: (mailboxId, raw) => delivery.notify(mailboxId, raw),
+    activity: reporting,
+    logger,
+    smtp: options.smtp,
+    mtaStsPolicy: options.mtaStsPolicy,
+    now,
+  });
+  const sending = createSendingService({
+    messages,
+    mailboxes,
+    backends,
+    outbound,
+    delivery,
+    settings,
+    canSend: (mailbox) => domains.canSend(mailbox.domainId),
+    activity: reporting,
+    logger,
+    smtp: options.smtp,
+    now,
+  });
+  const inbound = createInboundService({ settings, mailboxes, delivery, dns, logger, fetch: options.webFetch, now });
+  const listener = createSmtpListener({
+    settings,
+    inbound,
+    logger,
+    ...(typeof options.listen === 'object' ? options.listen : {}),
+  });
+
+  const platform = createPlatform({
+    database,
+    config: mailPlatformConfig(config, fetch),
+    logger,
+    providers: {
+      ...createMailboxProviders({
+        appId: mailManifest.id,
+        appUrl: config.publicUrl,
+        mailboxes,
+        domains,
+        backends,
+        sending: () => sending,
+      }),
+      ...createMessageProviders({
+        appId: mailManifest.id,
+        appUrl: config.publicUrl,
+        mailboxes,
+        messages,
+        backends,
+        sending: () => sending,
+        logger,
+      }),
+    },
+    onAccountDeleted: async (accountId) => {
+      for (const row of mailboxes.owned(accountId)) backends.forget(row.id);
+      await mailboxes.deleteOwnedBy(accountId);
+      preferences.delete(accountId);
+    },
+  });
+  activity ??= platform.activity;
+
+  const listenerState = () => listener.state();
+  const app = createApiApp({
+    publicUrl: config.publicUrl,
+    routes: [
+      platform.routes,
+      createAccountRoutes({
+        preferences,
+        domains,
+        hostingReady: () => settings.get().hostname !== null && listenerState().listening,
+        requirePermissions: platform.requirePermissions,
+      }),
+      createServerRoutes({
+        settings,
+        dns,
+        listener: listenerState,
+        requireAdministrator: platform.requireAdministrator,
+        canConnect: options.canConnect,
+        smtpCheck: options.smtpCheck,
+      }),
+      createDomainRoutes({ domains, requireAdministrator: platform.requireAdministrator }),
+      createHostedMailboxRoutes({
+        mailboxes,
+        domains,
+        forget: (mailboxId) => backends.forget(mailboxId),
+        requireAdministrator: platform.requireAdministrator,
+      }),
+      createQueueRoutes({ outbound, requireAdministrator: platform.requireAdministrator }),
+      createLinkRoutes({
+        mailboxes,
+        backends,
+        settings,
+        dns,
+        requirePermissions: platform.requirePermissions,
+        connectImap: imapConnector,
+        smtpCheck: options.smtpCheck,
+        fetch: options.webFetch,
+      }),
+      createImageRoutes({ requirePermissions: platform.requirePermissions, fetchImage: options.fetchImage }),
+    ],
+    webClient: config.webRoot ? { root: config.webRoot, serverPrefixes: ['/api/', '/.well-known/'] } : undefined,
+    logger,
+  });
+
+  let stopJobs: (() => void) | undefined;
+
+  return {
+    app,
+    /** The services, for tests. */
+    services: { settings, domains, mailboxes, messages, delivery, inbound, outbound, sending, preferences, backends, listener },
+    /** Starts receiving mail and the background work. */
+    async start() {
+      if (options.listen !== false) await listener.start();
+      if (options.jobs !== false) {
+        stopJobs = startJobs(
+          [
+            { name: 'deliveries', everyMs: 30_000, run: () => outbound.kick() },
+            { name: 'scheduled messages', everyMs: 30_000, run: () => sending.sendScheduled() },
+            { name: 'domain checks', everyMs: 5 * MINUTE_MS, run: () => domains.checkDue() },
+            {
+              name: 'cleanup',
+              everyMs: 60 * MINUTE_MS,
+              run: async () => {
+                outbound.purge();
+                const before = new Date((now?.() ?? new Date()).getTime() - TRASH_KEEP_MS);
+                await messages.delete(messages.trashedBefore(before));
+              },
+            },
+          ],
+          logger,
+        );
+        void outbound.kick();
+      }
+    },
+    /** Stops receiving and the background work (the server stops). */
+    async close() {
+      stopJobs?.();
+      pool.closeAll();
+      await listener.close();
+      await outbound.idle();
+    },
+  };
+}
+
+export type MailApp = Awaited<ReturnType<typeof createMailApp>>;

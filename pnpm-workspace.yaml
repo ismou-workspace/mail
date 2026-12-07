@@ -6,12 +6,12 @@ packages:
 catalog:
   "@ismou-workspace/app-react": ^0.5.0
   "@ismou-workspace/app-server": ^0.5.2
-  "@ismou-workspace/contracts": ^0.5.1
+  "@ismou-workspace/contracts": ^0.5.2
   "@ismou-workspace/server-kit": ^0.5.1
   "@ismou-workspace/test-kit": ^0.5.0
-  "@ismou-workspace/translations": ^0.5.2
+  "@ismou-workspace/translations": ^0.5.3
   "@ismou-workspace/tsconfig": ^0.5.0
-  "@ismou-workspace/ui": ^0.5.1
+  "@ismou-workspace/ui": ^0.5.2
   "@ismou-workspace/web-kit": ^0.5.0
   "@biomejs/biome": 2.6.9
   "@phosphor-icons/react": 2.1.10

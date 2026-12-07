@@ -1,0 +1,78 @@
+import type { MailAuthentication } from '@ismou-workspace/mail-contracts';
+import { HTTPException } from 'hono/http-exception';
+import type { MailboxRow, MailboxService } from '../mailboxes/mailbox.service';
+import type { MessageRepository } from '../messages/message.repository';
+import { summarize } from '../messages/message-parsing';
+import { type PreferencesService, senderMatches } from '../preferences/preferences.service';
+
+export interface Delivery {
+  raw: Buffer;
+  /** The mailboxes it goes to, each once. */
+  mailboxes: readonly MailboxRow[];
+  /** Filed as spam (DMARC's quarantine, the spam filter). */
+  spam?: boolean;
+  /** What the server found of the sender, when it checked. */
+  authentication?: MailAuthentication | null;
+  receivedAt?: Date;
+}
+
+/** Whether a mailbox can take this many more bytes. */
+export const hasRoomFor = (mailbox: MailboxRow, bytes: number) =>
+  mailbox.quotaBytes === null || mailbox.usedBytes + bytes <= mailbox.quotaBytes;
+
+/**
+ * Files what arrives into the hosted mailboxes: their inbox, or their spam (as filtered, or
+ * for a sender its owner blocked). One copy each, its words indexed.
+ */
+export function createDeliveryService({
+  messages,
+  mailboxes,
+  preferences,
+}: {
+  messages: MessageRepository;
+  mailboxes: MailboxService;
+  preferences: PreferencesService;
+}) {
+  return {
+    async deliver({ raw, mailboxes: targets, spam = false, authentication, receivedAt }: Delivery): Promise<string[]> {
+      const summary = await summarize(raw);
+      if (authentication) summary.authentication = authentication;
+      const ids: string[] = [];
+      for (const mailbox of new Map(targets.map((target) => [target.id, target])).values()) {
+        const blocked =
+          summary.from !== null &&
+          senderMatches(summary.from.address, preferences.get(mailbox.ownerId).blockedSenders);
+        const folder =
+          messages.folderByRole(mailbox.id, spam || blocked ? 'spam' : 'inbox') ??
+          messages.folderByRole(mailbox.id, 'inbox');
+        if (!folder) continue;
+        const row = await messages.insert({
+          mailboxId: mailbox.id,
+          folderId: folder.id,
+          raw,
+          summary,
+          receivedAt,
+        });
+        if (spam || blocked) messages.update(row.id, { trashedAt: new Date() });
+        ids.push(row.id);
+      }
+      return ids;
+    },
+
+    /** A notice of the server's (a bounce) into a mailbox's inbox. */
+    async notify(mailboxId: string, raw: Buffer): Promise<void> {
+      const mailbox = mailboxes.find(mailboxId);
+      if (!mailbox) return;
+      await this.deliver({ raw, mailboxes: [mailbox] });
+    },
+
+    /** Refuses (507) a delivery a mailbox has no room for. */
+    requireRoom(mailbox: MailboxRow, bytes: number): void {
+      if (!hasRoomFor(mailbox, bytes)) {
+        throw new HTTPException(507, { message: `${mailbox.address} is full.` });
+      }
+    },
+  };
+}
+
+export type DeliveryService = ReturnType<typeof createDeliveryService>;

@@ -14,13 +14,20 @@
   },
   "dependencies": {
     "@ismou-workspace/app-server": "catalog:",
-    "@ismou-workspace/mail-contracts": "workspace:^",
     "@ismou-workspace/contracts": "catalog:",
+    "@ismou-workspace/mail-contracts": "workspace:^",
     "@ismou-workspace/server-kit": "catalog:",
     "better-sqlite3": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
-    "sharp": "catalog:",
+    "imapflow": "catalog:",
+    "ipaddr.js": "catalog:",
+    "mailauth": "catalog:",
+    "mailparser": "catalog:",
+    "nodemailer": "catalog:",
+    "selfsigned": "catalog:",
+    "smtp-server": "catalog:",
+    "tldts": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
