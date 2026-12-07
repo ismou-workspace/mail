@@ -12,10 +12,10 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      # A SHA-256 repository, which actions/checkout can't fetch: git checks it out itself.
+      # git checks it out itself, as in the platform's other repositories (SHA-256 there).
       - name: Check out
         run: |
-          git init --quiet --object-format=sha256 .
+          git init --quiet --object-format=sha1 .
           git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git fetch --quiet --depth 1 origin "$GITHUB_SHA"
           git checkout --quiet FETCH_HEAD
