@@ -1,6 +1,7 @@
 import {
   entityKey,
   entityOperationUrl,
+  entityQueryKeys,
   entityTarget,
   useEntities,
   useEntityAbility,
@@ -28,14 +29,23 @@ export function useMailboxes() {
   return useEntities(MAILBOX_TYPE_ID, MailboxSchema);
 }
 
-/** The folders of a mailbox (the query key, to refresh them once emails move). */
-export const foldersQueryKey = (mailbox: Pick<MailboxEntity, 'providerId' | 'ownerId' | 'id'>) =>
-  ['mail', 'folders', entityKey(mailbox)] as const;
+/**
+ * The folders of a mailbox (the query key, to refresh them once emails move): under the
+ * mailboxes' lists, fresh again as they change.
+ */
+export const foldersQueryKey = (
+  mailbox: Pick<MailboxEntity, 'providerId' | 'ownerId' | 'id'> | undefined,
+) =>
+  [
+    ...entityQueryKeys.lists(MAILBOX_TYPE_ID),
+    'folders',
+    mailbox ? entityKey(mailbox) : null,
+  ] as const;
 
 /** Its folders with their counts, as its provider names them. */
 export function useFolders(mailbox: MailboxEntity | undefined) {
   return useQuery({
-    queryKey: mailbox ? foldersQueryKey(mailbox) : ['mail', 'folders', null],
+    queryKey: foldersQueryKey(mailbox),
     queryFn: ({ signal }) =>
       fetchJson(
         entityOperationUrl(entityTarget(mailbox as MailboxEntity), MAILBOX_OPERATIONS.folders),

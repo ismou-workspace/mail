@@ -15,6 +15,7 @@ import {
 } from '@ismou-workspace/mail-contracts';
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 import { HTTPException } from 'hono/http-exception';
+import type { MailChanges } from '../changes/mail-changes';
 import type { DomainService } from '../domains/domain.service';
 import type { SendingService } from '../emails/sending.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
@@ -29,6 +30,7 @@ export interface MailboxProvidersOptions {
   domains: DomainService;
   backends: Backends;
   sending: () => SendingService;
+  changes?: MailChanges;
 }
 
 /** The mailbox a call reaches: the owner's, and the shared one only when acting through a share. */
@@ -54,6 +56,7 @@ export function createMailboxProviders({
   domains,
   backends,
   sending,
+  changes,
 }: MailboxProvidersOptions): Record<string, TypeProvider> {
   async function toEntity(row: MailboxRow): Promise<ProviderEntity> {
     const hosted = row.source === 'hosted';
@@ -203,51 +206,65 @@ export function createMailboxProviders({
       async [MAILBOX_OPERATIONS.deleteFolder](call, id, request) {
         requireMethod(request, 'POST');
         const { id: folderId } = parseOrRefuse(MailFolderRefSchema, await jsonOf(request));
-        await backends.of(reach(call, id)).deleteFolder(folderId);
+        const row = reach(call, id);
+        await backends.of(row).deleteFolder(folderId);
+        // Its emails went to the trash.
+        changes?.emails(row, 'updated');
         return new Response(null, { status: 204 });
       },
 
       async [MAILBOX_OPERATIONS.emptyFolder](call, id, request) {
         requireMethod(request, 'POST');
         const { folder } = parseOrRefuse(MailEmptyFolderSchema, await jsonOf(request));
-        await backends.of(reach(call, id)).emptyFolder(folder);
+        const row = reach(call, id);
+        await backends.of(row).emptyFolder(folder);
+        changes?.emails(row, 'deleted');
         return new Response(null, { status: 204 });
       },
 
       async [MAILBOX_OPERATIONS.bulk](call, id, request) {
         requireMethod(request, 'POST');
         const change = parseOrRefuse(MailBulkChangeSchema, await jsonOf(request));
-        const backend = backends.of(reach(call, id));
+        const row = reach(call, id);
+        const backend = backends.of(row);
         const rules = fixedFolderRules(backend);
         const result: MailBulkResult = { done: [], failed: [] };
-        for (const emailId of change.ids) {
-          try {
-            if (change.action === 'move' && change.folder) await rules.move(emailId, change.folder);
-            switch (change.action) {
-              case 'trash':
-                await rules.trash(emailId);
-                await backend.trash(emailId);
-                break;
-              case 'delete':
-                await backend.deleteForever(emailId);
-                break;
-              default: {
-                const updated = await backend.update(
-                  emailId,
-                  change.action === 'move'
-                    ? { folder: change.folder }
-                    : change.action === 'read' || change.action === 'unread'
-                      ? { seen: change.action === 'read' }
-                      : { flagged: change.action === 'flag' },
-                );
-                if (!updated) throw new HTTPException(404);
+        try {
+          for (const emailId of change.ids) {
+            try {
+              if (change.action === 'move' && change.folder)
+                await rules.move(emailId, change.folder);
+              switch (change.action) {
+                case 'trash':
+                  await rules.trash(emailId);
+                  await backend.trash(emailId);
+                  break;
+                case 'delete':
+                  await backend.deleteForever(emailId);
+                  break;
+                default: {
+                  const updated = await backend.update(
+                    emailId,
+                    change.action === 'move'
+                      ? { folder: change.folder }
+                      : change.action === 'read' || change.action === 'unread'
+                        ? { seen: change.action === 'read' }
+                        : { flagged: change.action === 'flag' },
+                  );
+                  if (!updated) throw new HTTPException(404);
+                }
               }
+              result.done.push(emailId);
+            } catch (error) {
+              // The mailbox's server failing fails them all: that one is the caller's to hear.
+              if (error instanceof HTTPException && error.status === 502) throw error;
+              result.failed.push(emailId);
             }
-            result.done.push(emailId);
-          } catch (error) {
-            // The mailbox's server failing fails them all: that one is the caller's to hear.
-            if (error instanceof HTTPException && error.status === 502) throw error;
-            result.failed.push(emailId);
+          }
+        } finally {
+          // What was done before the mailbox's server failed is done too.
+          if (result.done.length > 0) {
+            changes?.emails(row, change.action === 'delete' ? 'deleted' : 'updated');
           }
         }
         return json(result);

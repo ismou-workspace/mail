@@ -3,12 +3,14 @@ import { typePermission } from '@ismou-workspace/contracts';
 import { MAILBOX_TYPE_ID } from '@ismou-workspace/mail-contracts';
 import {
   MAIL_API_PATHS,
+  MAIL_LIVE_TOPICS,
   type MailCapabilities,
   type MailPreferences,
   MailPreferencesInputSchema,
 } from '@ismou-workspace/mail-contracts/api';
 import { validate } from '@ismou-workspace/server-kit';
 import { Hono } from 'hono';
+import type { MailChanges } from '../changes/mail-changes';
 import type { DomainService } from '../domains/domain.service';
 import type { PreferencesService } from './preferences.service';
 
@@ -18,9 +20,11 @@ export function createAccountRoutes({
   domains,
   hostingReady,
   accountDomains,
+  changes,
   requirePermissions,
 }: {
   preferences: PreferencesService;
+  changes: MailChanges;
   domains: DomainService;
   hostingReady: () => boolean;
   /** Accounts may add domains of their own now. */
@@ -49,12 +53,11 @@ export function createAccountRoutes({
       MAIL_API_PATHS.preferences,
       readMail,
       validate('json', MailPreferencesInputSchema),
-      (context) =>
-        context.json(
-          preferences.update(
-            context.get('current').account.id,
-            context.req.valid('json'),
-          ) satisfies MailPreferences,
-        ),
+      (context) => {
+        const accountId = context.get('current').account.id;
+        const saved = preferences.update(accountId, context.req.valid('json'));
+        changes.topic(MAIL_LIVE_TOPICS.preferences, accountId);
+        return context.json(saved satisfies MailPreferences);
+      },
     );
 }

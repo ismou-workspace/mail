@@ -10,17 +10,17 @@ catalogs:
       specifier: 2.6.9
       version: 2.6.9
     '@ismou-workspace/app-react':
-      specifier: ^0.5.4
-      version: 0.5.4
+      specifier: ^0.5.6
+      version: 0.5.6
     '@ismou-workspace/app-server':
-      specifier: ^0.6.1
-      version: 0.6.1
-    '@ismou-workspace/contracts':
-      specifier: ^0.8.0
-      version: 0.8.0
-    '@ismou-workspace/server-kit':
       specifier: ^0.6.2
       version: 0.6.2
+    '@ismou-workspace/contracts':
+      specifier: ^0.8.1
+      version: 0.8.1
+    '@ismou-workspace/server-kit':
+      specifier: ^0.6.3
+      version: 0.6.3
     '@ismou-workspace/test-kit':
       specifier: ^0.5.0
       version: 0.5.0
@@ -157,16 +157,16 @@ importers:
     dependencies:
       '@ismou-workspace/app-server':
         specifier: 'catalog:'
-        version: 0.6.1(@types/node@26.6.11)(better-sqlite3@13.2.0)
+        version: 0.6.2(@types/node@26.6.11)(better-sqlite3@13.2.0)
       '@ismou-workspace/contracts':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.8.1
       '@ismou-workspace/mail-contracts':
         specifier: workspace:^
         version: link:../contracts
       '@ismou-workspace/server-kit':
         specifier: 'catalog:'
-        version: 0.6.2(@types/node@26.6.11)
+        version: 0.6.3(@types/node@26.6.11)
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.2.0
@@ -236,7 +236,7 @@ importers:
     dependencies:
       '@ismou-workspace/contracts':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.8.1
       html-to-text:
         specifier: 'catalog:'
         version: 10.0.1
@@ -267,10 +267,10 @@ importers:
     dependencies:
       '@ismou-workspace/app-react':
         specifier: 'catalog:'
-        version: 0.5.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
+        version: 0.5.6(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
       '@ismou-workspace/contracts':
         specifier: 'catalog:'
-        version: 0.8.0
+        version: 0.8.1
       '@ismou-workspace/mail-contracts':
         specifier: workspace:^
         version: link:../contracts
@@ -1160,21 +1160,21 @@ packages:
     resolution: {integrity: sha512-wgm9Ehl2jpeqP3zw/7mo3kRHFp5MEDhqAdwy1fTGkHAwnkGOVsgpvQhL8B5n1qlb01jV3n/bI0ZfZp5lWA1k4w==}
     engines: {node: '>=18.0.0'}
 
-  '@ismou-workspace/app-react@0.5.4':
-    resolution: {integrity: sha512-O+8SZy0PIDSRFd+t1nkJ+5pnAJBQHk/qbGCLMPrH1GOuWLcKo7rlAbEU8RI5iMCjxLM469Vd//lpEpJRjF13Dw==}
+  '@ismou-workspace/app-react@0.5.6':
+    resolution: {integrity: sha512-+yTHQKfDa9jKp7+OuV+a68MJsguRb49Wf/gZBSsEShZuy5r6/dP0Lqt9INvENyg23xBhexVo0pdDIt+u4R19KA==}
     peerDependencies:
       '@tanstack/react-query': 5.108.4
       react: 19.3.1
       react-dom: 19.3.1
 
-  '@ismou-workspace/app-server@0.6.1':
-    resolution: {integrity: sha512-Rnv6X3qrXO5vuBiuvSnLmwvUYkY58b6ozo+8MQESONj8vIboIx+0J8DnJ4NK7BBvfOQRKKHJesDqRoTTCZEuNA==}
+  '@ismou-workspace/app-server@0.6.2':
+    resolution: {integrity: sha512-vokye7IetEx1NiumV9UOBVUA9RFNDglVV585AgH2W729k+N3L9mcCn+rd5ZAAHh7Suo4GSKo7bot50mb5QrczA==}
 
-  '@ismou-workspace/contracts@0.8.0':
-    resolution: {integrity: sha512-zoFseccMr5gaY/mh94iC60RHTTBXOysLXZ4TAm3fDkkiNz6iSAUCVKNQY+MwS7WP4cN+GeL6TaF5tkvmb1Ff6g==}
+  '@ismou-workspace/contracts@0.8.1':
+    resolution: {integrity: sha512-ORcX4csDDixAr5SBVdHLqYQQDJo7p/IFTTD3Xw2OyqM648wqR1nr/+KkF71lStQ1G4AE+u8UbNSA4G1okQ+qhQ==}
 
-  '@ismou-workspace/server-kit@0.6.2':
-    resolution: {integrity: sha512-3iZw9fYV7T/pdMteBRV8/kISyDFfkJXpAjdguNQ7+s6++GeYLrff7B/QkKLFeO+GhX7e+TYyTNnBpip3srnxhw==}
+  '@ismou-workspace/server-kit@0.6.3':
+    resolution: {integrity: sha512-MwEvPq6ziJ095J1G8DSCKCU4pQL66sfOB7FPtUieOrkCPz/dkeybjlS4J0W+jtlX9rvqb2uUUVINXDJGmGfFhw==}
     hasBin: true
 
   '@ismou-workspace/test-kit@0.5.0':
@@ -3120,6 +3120,10 @@ packages:
   eventemitter3@5.0.4:
     resolution: {integrity: sha512-mlsTRyGaPBjPedk6Bvw+aqbsXDtoAyAzm5MO7JgU+yVRyMQ5O8bD4Kcci7BS85f93veegeCPkL8R4GLClnjLFw==}
 
+  eventsource-parser@4.1.3:
+    resolution: {integrity: sha512-jZVIVilXZfAx6H20ZKKEj5dabbpD9ETmMj3uHsjMmgBzBHB6tsHrmdWB4mAiy3amtN6MOoVkfXRQu4wf1n88Rw==}
+    engines: {node: '>=22.12'}
+
   expect-type@1.4.0:
     resolution: {integrity: sha512-KfYbmpRm0VbLjEvVa9yGwCi9GI34xvi7A/HXYWQO65CSD2u3MczUJSuwXKFIxlGsgBQizV9q5J9NHj4VG0n+pA==}
     engines: {node: '>=12.0.0'}
@@ -4835,14 +4839,15 @@ snapshots:
     dependencies:
       minipass: 7.1.3
 
-  '@ismou-workspace/app-react@0.5.4(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))':
+  '@ismou-workspace/app-react@0.5.6(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))':
     dependencies:
-      '@ismou-workspace/contracts': 0.8.0
+      '@ismou-workspace/contracts': 0.8.1
       '@ismou-workspace/translations': 0.5.9(react@19.3.1)
       '@ismou-workspace/ui': 0.6.6(@types/react-dom@19.3.0(@types/react@19.3.3))(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react-is@17.0.2)(react@19.3.1)(redux@5.0.1)(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       '@ismou-workspace/web-kit': 0.5.3(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))
       '@phosphor-icons/react': 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
+      eventsource-parser: 4.1.3
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
       use-debounce: 10.1.1(react@19.3.1)
@@ -4856,10 +4861,10 @@ snapshots:
       - vite
       - vitest
 
-  '@ismou-workspace/app-server@0.6.1(@types/node@26.6.11)(better-sqlite3@13.2.0)':
+  '@ismou-workspace/app-server@0.6.2(@types/node@26.6.11)(better-sqlite3@13.2.0)':
     dependencies:
-      '@ismou-workspace/contracts': 0.8.0
-      '@ismou-workspace/server-kit': 0.6.2(@types/node@26.6.11)
+      '@ismou-workspace/contracts': 0.8.1
+      '@ismou-workspace/server-kit': 0.6.3(@types/node@26.6.11)
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)
       hono: 4.13.23
       jose: 6.2.19
@@ -4898,15 +4903,15 @@ snapshots:
       - sql.js
       - sqlite3
 
-  '@ismou-workspace/contracts@0.8.0':
+  '@ismou-workspace/contracts@0.8.1':
     dependencies:
       zod: 4.6.7
 
-  '@ismou-workspace/server-kit@0.6.2(@types/node@26.6.11)':
+  '@ismou-workspace/server-kit@0.6.3(@types/node@26.6.11)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
-      '@ismou-workspace/contracts': 0.8.0
+      '@ismou-workspace/contracts': 0.8.1
       better-sqlite3: 13.2.0
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)
       esbuild: 0.28.2
@@ -4991,7 +4996,7 @@ snapshots:
 
   '@ismou-workspace/translations@0.5.9(react@19.3.1)':
     dependencies:
-      '@ismou-workspace/contracts': 0.8.0
+      '@ismou-workspace/contracts': 0.8.1
       react: 19.3.1
 
   '@ismou-workspace/tsconfig@0.5.0': {}
@@ -5035,7 +5040,7 @@ snapshots:
 
   '@ismou-workspace/web-kit@0.5.3(@tanstack/react-query@5.108.4(@types/react@19.3.3)(react@19.3.1))(react@19.3.1)(vitest@5.1.2(@types/node@26.6.11)(jsdom@31.0.1(@noble/hashes@1.8.0))(vite@8.4.1(@types/node@26.6.11)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)))':
     dependencies:
-      '@ismou-workspace/contracts': 0.8.0
+      '@ismou-workspace/contracts': 0.8.1
       '@ismou-workspace/translations': 0.5.9(react@19.3.1)
       '@tanstack/react-query': 5.108.4(@types/react@19.3.3)(react@19.3.1)
       react: 19.3.1
@@ -6917,6 +6922,8 @@ snapshots:
       '@types/estree': 1.0.11
 
   eventemitter3@5.0.4: {}
+
+  eventsource-parser@4.1.3: {}
 
   expect-type@1.4.0: {}
 

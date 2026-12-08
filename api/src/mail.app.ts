@@ -1,5 +1,6 @@
 import {
   type CoreActivityClient,
+  type CoreChangesClient,
   createPlatform,
   type PlatformConfig,
 } from '@ismou-workspace/app-server';
@@ -8,6 +9,7 @@ import { appFaviconSvg } from '@ismou-workspace/ui/brand';
 import type { MailDatabase } from './database/mail-database';
 import type { MailConfig } from './mail.config';
 import { mailManifest } from './mail.manifest';
+import { createMailChanges } from './modules/changes/mail-changes';
 import { createSystemDnsResolver, type DnsResolver } from './modules/dns/dns-resolver';
 import { createDomainRoutes } from './modules/domains/domain.routes';
 import { createDomainService } from './modules/domains/domain.service';
@@ -124,6 +126,9 @@ export async function createMailApp(options: MailAppOptions) {
   const reporting: CoreActivityClient = {
     record: (report) => activity?.record(report) ?? Promise.resolve(),
   };
+  // What changes outside the provider routes, reported once the platform is made.
+  let platformChanges: CoreChangesClient | undefined;
+  const changes = createMailChanges(() => platformChanges);
 
   const mailboxes = createMailboxService({
     database,
@@ -131,6 +136,7 @@ export async function createMailApp(options: MailAppOptions) {
     emails,
     domains: () => domains,
     activity: reporting,
+    changes,
     onDeleted: (mailboxId) => pool.release(mailboxId),
   });
   const domains = createDomainService({
@@ -139,6 +145,11 @@ export async function createMailApp(options: MailAppOptions) {
     dns,
     settings,
     activity: reporting,
+    changes,
+    // Whether its mailboxes may send changed with it.
+    onStatusChanged: (domainId) => {
+      for (const row of mailboxes.hosted()) if (row.domainId === domainId) changes.mailbox(row);
+    },
     logger,
     mailboxCounts: () => mailboxes.countsByDomain(),
     isMailboxOfDomain: (mailboxId, domainId) => mailboxes.find(mailboxId)?.domainId === domainId,
@@ -146,7 +157,7 @@ export async function createMailApp(options: MailAppOptions) {
   });
   const preferences = createPreferencesService(database);
   const backends = createBackends({ emails, mailboxes, pool });
-  const delivery = createDeliveryService({ emails, mailboxes, preferences });
+  const delivery = createDeliveryService({ emails, mailboxes, preferences, changes });
   const outbound = createOutboundService({
     database,
     store,
@@ -169,6 +180,7 @@ export async function createMailApp(options: MailAppOptions) {
     settings,
     canSend: (mailbox) => domains.canSend(mailbox.domainId),
     activity: reporting,
+    changes,
     logger,
     smtp: options.smtp,
     now,
@@ -200,6 +212,7 @@ export async function createMailApp(options: MailAppOptions) {
         domains,
         backends,
         sending: () => sending,
+        changes,
       }),
       ...createEmailProviders({
         appId: mailManifest.id,
@@ -208,6 +221,7 @@ export async function createMailApp(options: MailAppOptions) {
         emails,
         backends,
         sending: () => sending,
+        changes,
         logger,
       }),
     },
@@ -219,6 +233,7 @@ export async function createMailApp(options: MailAppOptions) {
     },
   });
   activity ??= platform.activity;
+  platformChanges = platform.changes;
 
   const listenerState = () => listener.state();
   const hostingReady = () => settings.get().hostname !== null && listenerState().listening;
@@ -233,12 +248,14 @@ export async function createMailApp(options: MailAppOptions) {
         domains,
         hostingReady,
         accountDomains,
+        changes,
         requirePermissions: platform.requirePermissions,
       }),
       createServerRoutes({
         settings,
         dns,
         listener: listenerState,
+        changes,
         requireAdministrator: platform.requireAdministrator,
         canConnect: options.canConnect,
         smtpGreeting: options.smtpGreeting,
@@ -253,9 +270,10 @@ export async function createMailApp(options: MailAppOptions) {
         mailboxes,
         domains,
         forget: (mailboxId) => backends.forget(mailboxId),
+        changes,
         requireAdministrator: platform.requireAdministrator,
       }),
-      createQueueRoutes({ outbound, requireAdministrator: platform.requireAdministrator }),
+      createQueueRoutes({ outbound, changes, requireAdministrator: platform.requireAdministrator }),
       createLinkRoutes({
         mailboxes,
         backends,
@@ -279,6 +297,16 @@ export async function createMailApp(options: MailAppOptions) {
 
   let stopJobs: (() => void) | undefined;
 
+  /** The queue's old items, and the emails kept long enough in the trash or the spam. */
+  async function cleanUp() {
+    outbound.purge();
+    const before = new Date((now?.() ?? new Date()).getTime() - TRASH_KEEP_MS);
+    for (const mailboxId of await emails.delete(emails.trashedBefore(before))) {
+      const mailbox = mailboxes.find(mailboxId);
+      if (mailbox) changes.emails(mailbox, 'deleted');
+    }
+  }
+
   return {
     app,
     /** The services, for tests. */
@@ -295,6 +323,8 @@ export async function createMailApp(options: MailAppOptions) {
       backends,
       listener,
     },
+    /** The hourly cleanup, run now (tests). */
+    cleanUp,
     /** Starts receiving mail and the background work. */
     async start() {
       if (options.listen !== false) await listener.start();
@@ -307,11 +337,7 @@ export async function createMailApp(options: MailAppOptions) {
             {
               name: 'cleanup',
               everyMs: 60 * MINUTE_MS,
-              run: async () => {
-                outbound.purge();
-                const before = new Date((now?.() ?? new Date()).getTime() - TRASH_KEEP_MS);
-                await emails.delete(emails.trashedBefore(before));
-              },
+              run: () => cleanUp(),
             },
           ],
           logger,

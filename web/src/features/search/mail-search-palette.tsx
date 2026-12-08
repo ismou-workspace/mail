@@ -8,6 +8,7 @@ import { useNavigate } from 'react-router';
 import { useDebounce } from 'use-debounce';
 import { useMessages } from '../../translations';
 import { displayName } from '../composer/recipients';
+import { emailQueryKeys } from '../emails/use-emails';
 import { useMailDates } from '../emails/use-mail-dates';
 import { useMailLocation } from '../emails/use-mail-location';
 
@@ -26,7 +27,7 @@ export function MailSearchPalette() {
   const [query, setQuery] = useState('');
   const [settled] = useDebounce(query.trim(), SEARCH_DEBOUNCE_MS);
   const results = useQuery({
-    queryKey: ['mail', 'palette', settled],
+    queryKey: emailQueryKeys.palette(settled),
     queryFn: ({ signal }) =>
       listEntities(
         EMAIL_TYPE_ID,

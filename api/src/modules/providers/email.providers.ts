@@ -13,6 +13,7 @@ import {
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 import type { Logger } from '@ismou-workspace/server-kit';
 import { HTTPException } from 'hono/http-exception';
+import type { MailChanges } from '../changes/mail-changes';
 import type { EmailRepository } from '../emails/email.repository';
 import { attachmentOf, bodyOf } from '../emails/email-parsing';
 import { viewOfRow } from '../emails/local-backend';
@@ -35,6 +36,7 @@ export interface EmailProvidersOptions {
   emails: EmailRepository;
   backends: Backends;
   sending: () => SendingService;
+  changes?: MailChanges;
   logger?: Logger;
 }
 
@@ -49,6 +51,7 @@ export function createEmailProviders({
   emails,
   backends,
   sending,
+  changes,
   logger,
 }: EmailProvidersOptions): Record<string, TypeProvider> {
   function toEntity(view: EmailView, ownerId: string): ProviderEntity {
@@ -177,11 +180,15 @@ export function createEmailProviders({
         folder: change.folder,
       });
       if (!view) throw new HTTPException(404, { message: 'No such email.' });
+      // The route reports the email; its mailbox's counts changed with it.
+      changes?.mailbox(mailbox);
       return toEntity(view, call.ownerId);
     },
 
     async delete(call, id) {
-      await backends.of(mailboxOfEmail(call, id)).deleteForever(id);
+      const mailbox = mailboxOfEmail(call, id);
+      await backends.of(mailbox).deleteForever(id);
+      changes?.mailbox(mailbox);
     },
 
     async contains(call, ancestor, id) {

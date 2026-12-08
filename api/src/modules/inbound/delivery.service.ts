@@ -1,5 +1,6 @@
 import type { MailAuthentication } from '@ismou-workspace/mail-contracts';
 import { HTTPException } from 'hono/http-exception';
+import type { MailChanges } from '../changes/mail-changes';
 import type { EmailRepository } from '../emails/email.repository';
 import { summarize } from '../emails/email-parsing';
 import type { MailboxRow, MailboxService } from '../mailboxes/mailbox.service';
@@ -22,16 +23,18 @@ export const hasRoomFor = (mailbox: MailboxRow, bytes: number) =>
 
 /**
  * Files what arrives into the hosted mailboxes: their inbox, or their spam (as filtered, or
- * for a sender its owner blocked). One copy each, its words indexed.
+ * for a sender its owner blocked). One copy each, its words indexed, reported as it arrives.
  */
 export function createDeliveryService({
   emails,
   mailboxes,
   preferences,
+  changes,
 }: {
   emails: EmailRepository;
   mailboxes: MailboxService;
   preferences: PreferencesService;
+  changes?: MailChanges;
 }) {
   return {
     async deliver({
@@ -60,6 +63,7 @@ export function createDeliveryService({
           receivedAt,
         });
         if (spam || blocked) emails.update(row.id, { trashedAt: new Date() });
+        changes?.emails(mailbox, 'created', row.id);
         ids.push(row.id);
       }
       return ids;

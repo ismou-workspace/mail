@@ -8,6 +8,7 @@ import {
 import { type ComposedAttachment, composeEmail } from '@ismou-workspace/mail-contracts/mime';
 import type { Logger } from '@ismou-workspace/server-kit';
 import { HTTPException } from 'hono/http-exception';
+import type { MailChanges } from '../changes/mail-changes';
 import { parseImapEmailId } from '../imap/imap-backend';
 import type { DeliveryService } from '../inbound/delivery.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
@@ -39,6 +40,7 @@ export interface SendingServiceOptions {
   settings: ServerSettingsService;
   canSend: (mailbox: MailboxRow) => boolean;
   activity?: CoreActivityClient;
+  changes?: MailChanges;
   logger?: Logger;
   smtp?: (
     target: SmtpTarget,
@@ -69,6 +71,7 @@ export function createSendingService({
   settings,
   canSend,
   activity,
+  changes,
   logger,
   smtp = smtpSend,
   now = () => new Date(),
@@ -179,6 +182,7 @@ export function createSendingService({
         replyToEmail: draft.replyTo,
         forwardOf: draft.forwardOf,
       });
+      changes?.emails(mailbox, existing ? 'updated' : 'created', row.id);
       return viewOfRow(row);
     },
 
@@ -192,6 +196,7 @@ export function createSendingService({
       const row = draftOf(mailbox, draftId);
       if (at && at.getTime() > now().getTime() + 30_000) {
         emails.update(row.id, { scheduledAt: at, scheduledBy: actorId });
+        changes?.emails(mailbox, 'updated', row.id);
         return { id: row.id, state: 'scheduled' };
       }
       return this.sendNow(mailbox, row, actorId);
@@ -323,6 +328,8 @@ export function createSendingService({
           .update(row.replyToEmail, { answered: true })
           .catch(() => undefined);
       }
+      // The draft sent (filed, or gone), its copy in the sent folder, the email it answers.
+      changes?.emails(mailbox, 'updated');
       void activity?.record({
         level: 'info',
         action: 'mail:email-sent',
@@ -341,6 +348,7 @@ export function createSendingService({
           await this.sendNow(mailbox, row, row.scheduledBy ?? mailbox.ownerId);
         } catch (error) {
           emails.update(row.id, { scheduledAt: null, scheduledBy: null });
+          changes?.emails(mailbox, 'updated', row.id);
           logger?.warn({ err: error, emailId: row.id }, 'A scheduled email could not be sent');
           void activity?.record({
             level: 'warn',

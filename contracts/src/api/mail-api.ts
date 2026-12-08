@@ -1,3 +1,4 @@
+import type { LiveTopic } from '@ismou-workspace/contracts';
 import { z } from 'zod';
 
 /*
@@ -51,6 +52,21 @@ export const MAIL_PAGE_PATHS = {
   mailbox: '/mailboxes/:providerId/:ownerId/:mailboxId',
   email: '/emails/:providerId/:ownerId/:emailId',
 } as const;
+
+/**
+ * The topics of the app's own data (live updates): its server reports one to the account whose
+ * data changed, and the web client's query keys over that data start with it.
+ */
+export const MAIL_LIVE_TOPICS = {
+  /** The account's preferences. */
+  preferences: 'preferences',
+  /** The account's own domains, and what it may do here (`MailCapabilities`). */
+  domains: 'domains',
+  /** The server's settings, the hosted mailboxes and the queue: to the administrator who acted. */
+  administration: 'administration',
+} as const satisfies Record<string, LiveTopic>;
+
+export type MailLiveTopic = (typeof MAIL_LIVE_TOPICS)[keyof typeof MAIL_LIVE_TOPICS];
 
 const HostnameSchema = z
   .string()

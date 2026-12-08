@@ -1,4 +1,8 @@
-import type { MailDomain, MailDomainList } from '@ismou-workspace/mail-contracts/api';
+import {
+  MAIL_LIVE_TOPICS,
+  type MailDomain,
+  type MailDomainList,
+} from '@ismou-workspace/mail-contracts/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   checkDomain,
@@ -8,23 +12,26 @@ import {
   rotateDomainKey,
   updateDomain,
 } from '../../api/mail.api';
+import { ADMINISTRATION_KEY } from '../administration/use-administration';
+import { CAPABILITIES_KEY } from '../settings/use-preferences';
 
-const DOMAINS_KEY = ['mail', 'domains'] as const;
+/** The domains' topic: their list, and what the account may do (`CAPABILITIES_KEY`). */
+const DOMAINS_TOPIC_KEY = [MAIL_LIVE_TOPICS.domains] as const;
+export const DOMAINS_KEY = [MAIL_LIVE_TOPICS.domains, 'list'] as const;
 
 /** The account's own domains (administrators: every one). */
 export const useDomains = () =>
   useQuery({ queryKey: DOMAINS_KEY, queryFn: ({ signal }) => fetchDomains(signal) });
 
-/** After a domain changed: the domains, what the account may do, and the mailboxes. */
+/** After a domain changed: the domains, what the account may do, and the administration. */
 function useDomainChange<Input, Output>(run: (input: Input) => Promise<Output>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
     onSuccess: () =>
       Promise.all([
-        queryClient.invalidateQueries({ queryKey: DOMAINS_KEY }),
-        queryClient.invalidateQueries({ queryKey: ['mail', 'capabilities'] }),
-        queryClient.invalidateQueries({ queryKey: ['mail', 'admin'] }),
+        queryClient.invalidateQueries({ queryKey: DOMAINS_TOPIC_KEY }),
+        queryClient.invalidateQueries({ queryKey: ADMINISTRATION_KEY }),
       ]),
   });
 }
@@ -57,7 +64,7 @@ export function useCheckDomain() {
           : list,
       );
       if (before?.status !== checked.status) {
-        await queryClient.invalidateQueries({ queryKey: ['mail', 'capabilities'] });
+        await queryClient.invalidateQueries({ queryKey: CAPABILITIES_KEY });
       }
     },
     // A claim another account verified first is gone: the list says so.

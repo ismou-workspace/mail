@@ -63,6 +63,16 @@ The administration orders the rest from what every administrator looks at to wha
 
 Each section saves its own settings; what it leaves out stays.
 
+## Live updates
+
+Pages refresh by themselves (see the SDK's [live updates](https://github.com/ismou-workspace/sdk/blob/main/docs/architecture/live-updates.md)). Besides the writes through the core, which report themselves, the server reports:
+
+- **`mail.email`**, within its mailbox: a mail delivered (`created`: from another server, from a mailbox here, a bounce), a draft saved, an email scheduled; some emails at once (`id: null`) for an email sent (now or by the scheduler), a `bulk` change, a folder emptied or deleted, and the hourly cleanup of the trash and the spam. Each comes with **`mail.mailbox`** `updated`, its counts, as does an email changed or deleted through the core.
+- **`mail.mailbox`**: made, linked, changed, relinked or deleted (the administration's hosted mailboxes, the links), its link failing or working again, its domain's status changing (whether it sends).
+- **Topics** (`MAIL_LIVE_TOPICS`, the roots of the web client's keys): `preferences`, to the account; `domains` (its domains and capabilities), to the domain's owner and to whoever acted, as a domain is added, changed, checked, deleted or a mailbox made on it; `administration` (the server, the hosted mailboxes, the queue), to the administrator who changed it. Others' changes to what every account shares (the platform's domains, the server's settings) and the queue's deliveries reach no one: those show when the page reads again (the queue every 30 seconds).
+
+Changes made outside Ismou (a linked mailbox's server, Gmail) show when the page reads again.
+
 ## Reading safely
 
 An email's HTML shows as its own page, its styles (in its head too) over a few defaults of ours: a 14px sans-serif text, margins in line with the reader's head, pictures no wider than the panel, long words wrapping, quotes set apart by a bar; in a sandboxed frame (across the panel, no border) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.

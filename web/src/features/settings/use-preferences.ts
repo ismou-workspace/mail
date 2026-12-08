@@ -1,12 +1,16 @@
 import {
   DEFAULT_MAIL_PREFERENCES,
+  MAIL_LIVE_TOPICS,
   type MailPreferences,
   type MailPreferencesInput,
 } from '@ismou-workspace/mail-contracts/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { fetchCapabilities, fetchPreferences, savePreferences } from '../../api/mail.api';
 
-const PREFERENCES_KEY = ['mail', 'preferences'] as const;
+export const PREFERENCES_KEY = [MAIL_LIVE_TOPICS.preferences] as const;
+
+/** What the account may do here: it changes with the domains (and the server's settings). */
+export const CAPABILITIES_KEY = [MAIL_LIVE_TOPICS.domains, 'capabilities'] as const;
 
 /** The account's preferences; the defaults until they load. */
 export function usePreferences() {
@@ -34,7 +38,7 @@ export function useSavePreferences() {
 /** What the account may do here: administer, and on which domains it creates its addresses. */
 export function useCapabilities() {
   return useQuery({
-    queryKey: ['mail', 'capabilities'],
+    queryKey: CAPABILITIES_KEY,
     queryFn: ({ signal }) => fetchCapabilities(signal),
   });
 }

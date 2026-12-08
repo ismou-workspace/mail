@@ -1,14 +1,16 @@
 import { randomUUID } from 'node:crypto';
 import type { CoreActivityClient } from '@ismou-workspace/app-server';
-import type {
-  MailHostedMailbox,
-  MailLink,
-  MailServerEndpoint,
+import {
+  MAIL_LIVE_TOPICS,
+  type MailHostedMailbox,
+  type MailLink,
+  type MailServerEndpoint,
 } from '@ismou-workspace/mail-contracts/api';
 import type { SecretBox } from '@ismou-workspace/server-kit';
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { MailDatabase } from '../../database/mail-database';
+import type { MailChanges } from '../changes/mail-changes';
 import type { DomainService } from '../domains/domain.service';
 import { DEFAULT_FOLDERS, type EmailRepository } from '../emails/email.repository';
 import { mailboxes } from './mailbox.entity';
@@ -37,6 +39,7 @@ export interface MailboxServiceOptions {
   emails: EmailRepository;
   domains: () => DomainService;
   activity?: CoreActivityClient;
+  changes?: MailChanges;
   /** Called once a mailbox went: what keeps it (an IMAP connection) lets go. */
   onDeleted?: (mailboxId: string) => void;
 }
@@ -51,6 +54,7 @@ export function createMailboxService({
   emails,
   domains,
   activity,
+  changes,
   onDeleted,
 }: MailboxServiceOptions) {
   const find = (id: string) => database.select().from(mailboxes).where(eq(mailboxes.id, id)).get();
@@ -59,6 +63,12 @@ export function createMailboxService({
     const row = find(id);
     if (!row) throw new HTTPException(404, { message: 'No such mailbox.' });
     return row;
+  }
+
+  /** A hosted mailbox came or went: its domain's owner sees its count. */
+  function domainCounted(row: MailboxRow) {
+    const domain = row.domainId ? domains().find(row.domainId) : undefined;
+    changes?.topic(MAIL_LIVE_TOPICS.domains, domain?.ownerId);
   }
 
   function hosted(): MailboxRow[] {
@@ -133,11 +143,16 @@ export function createMailboxService({
     };
   }
 
-  async function remove(row: MailboxRow, actorId: string | null) {
+  /** Deletes a mailbox; `report`: says so (not when its owner's account went). */
+  async function remove(row: MailboxRow, actorId: string | null, report = true) {
     const ids = emails.idsOfMailbox(row.id);
     database.delete(mailboxes).where(eq(mailboxes.id, row.id)).run();
     await emails.forgetMailbox(row.id, ids);
     onDeleted?.(row.id);
+    if (report) {
+      changes?.mailbox(row, 'deleted');
+      domainCounted(row);
+    }
     void activity?.record({
       level: 'info',
       action: row.source === 'hosted' ? 'mail:mailbox-deleted' : 'mail:mailbox-unlinked',
@@ -207,6 +222,8 @@ export function createMailboxService({
       if (!domain.postmasterMailboxId) {
         domains().update(domain.id, { postmasterMailboxId: row.id });
       }
+      changes?.mailbox(row, 'created');
+      domainCounted(row);
       void activity?.record({
         level: 'info',
         action: 'mail:mailbox-created',
@@ -237,6 +254,7 @@ export function createMailboxService({
         })
         .where(eq(mailboxes.id, id))
         .run();
+      changes?.mailbox(row);
       return require(id);
     },
 
@@ -272,6 +290,7 @@ export function createMailboxService({
         accountId: ownerId,
         details: { mailboxId: row.id, address: row.address },
       });
+      changes?.mailbox(row, 'created');
       return row;
     },
 
@@ -294,11 +313,14 @@ export function createMailboxService({
         .where(eq(mailboxes.id, row.id))
         .run();
       onDeleted?.(row.id);
+      changes?.mailbox(row);
       return require(row.id);
     },
 
     setLinkError(id: string, error: string | null) {
       database.update(mailboxes).set({ linkError: error }).where(eq(mailboxes.id, id)).run();
+      const row = find(id);
+      if (row) changes?.mailbox(row);
     },
 
     update(id: string, change: { name?: string | null; signature?: string | null }): MailboxRow {
@@ -312,7 +334,9 @@ export function createMailboxService({
         })
         .where(eq(mailboxes.id, id))
         .run();
-      return require(id);
+      const row = require(id);
+      changes?.mailbox(row);
+      return row;
     },
 
     async delete(id: string, actorId: string | null): Promise<void> {
@@ -320,7 +344,7 @@ export function createMailboxService({
     },
 
     async deleteOwnedBy(ownerId: string): Promise<void> {
-      for (const row of this.owned(ownerId)) await remove(row, ownerId);
+      for (const row of this.owned(ownerId)) await remove(row, ownerId, false);
     },
 
     /**

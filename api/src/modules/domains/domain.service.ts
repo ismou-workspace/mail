@@ -2,6 +2,7 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { CoreActivityClient } from '@ismou-workspace/app-server';
 import {
   MAIL_DOMAIN_GRACE_HOURS,
+  MAIL_LIVE_TOPICS,
   MAIL_MAX_ACCOUNT_DOMAINS,
   type MailDomain,
   type MailDomainChange,
@@ -12,6 +13,7 @@ import { and, eq, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { getDomain } from 'tldts';
 import type { MailDatabase } from '../../database/mail-database';
+import type { MailChanges } from '../changes/mail-changes';
 import { dnsHostOf } from '../dns/dns-hosts';
 import type { DnsResolver } from '../dns/dns-resolver';
 import { domainDns } from '../dns/domain-dns';
@@ -62,6 +64,9 @@ export interface DomainServiceOptions {
   dns: DnsResolver;
   settings: ServerSettingsService;
   activity?: CoreActivityClient;
+  changes?: MailChanges;
+  /** A domain's status changed: whether its mailboxes may send with it. */
+  onStatusChanged?: (domainId: string) => void;
   logger?: Logger;
   /** How many mailboxes each domain has, by domain id. */
   mailboxCounts: () => Map<string, number>;
@@ -81,6 +86,8 @@ export function createDomainService({
   dns,
   settings,
   activity,
+  changes: reports,
+  onStatusChanged,
   logger,
   mailboxCounts,
   isMailboxOfDomain,
@@ -123,6 +130,10 @@ export function createDomainService({
       now().getTime() - row.failingSince.getTime() < MAIL_DOMAIN_GRACE_HOURS * HOUR_MS
     );
   }
+
+  /** Domains changed for these accounts (owners, the actor): their lists and capabilities. */
+  const reportTo = (...accountIds: (string | null | undefined)[]) =>
+    reports?.topic(MAIL_LIVE_TOPICS.domains, ...accountIds);
 
   /** The established domain of a name: verified, or verified once and failing since. */
   const establishedByName = (name: string) =>
@@ -173,6 +184,7 @@ export function createDomainService({
     // Another claim got there first: its key is the one published.
     if (row.status === 'pending' && establishedByName(row.name)) {
       database.delete(domains).where(eq(domains.id, row.id)).run();
+      reportTo(row.ownerId, actorId);
       throw new HTTPException(409, { message: `${row.name} is already set up here.` });
     }
     if (passes) {
@@ -187,17 +199,19 @@ export function createDomainService({
     } else {
       changes = { ...changes, status: 'pending' };
     }
+    const otherClaims = and(eq(domains.name, row.name), ne(domains.id, row.id));
+    const dropped =
+      changes.status === 'verified' && row.status === 'pending'
+        ? database.select().from(domains).where(otherClaims).all()
+        : [];
     database.transaction(() => {
       database.update(domains).set(changes).where(eq(domains.id, row.id)).run();
       // Its own key published proves it holds the DNS: the other claims of the name go.
-      if (changes.status === 'verified' && row.status === 'pending') {
-        database
-          .delete(domains)
-          .where(and(eq(domains.name, row.name), ne(domains.id, row.id)))
-          .run();
-      }
+      if (dropped.length > 0) database.delete(domains).where(otherClaims).run();
     });
     const updated = require(row.id);
+    reportTo(row.ownerId, actorId, ...dropped.map((claim) => claim.ownerId));
+    if (updated.status !== row.status) onStatusChanged?.(row.id);
     if (updated.status !== row.status && updated.status !== 'pending') {
       void activity?.record({
         level: updated.status === 'verified' ? 'info' : 'warn',
@@ -300,8 +314,9 @@ export function createDomainService({
       return view(await check(require(id), actorId));
     },
 
-    update(id: string, change: MailDomainChange): MailDomain {
-      require(id);
+    /** Changes a domain (`actorId`: who asked, told of it too). */
+    update(id: string, change: MailDomainChange, actorId?: string): MailDomain {
+      const row = require(id);
       if (change.postmasterMailboxId && !isMailboxOfDomain(change.postmasterMailboxId, id)) {
         throw new HTTPException(400, {
           message: "The postmaster's mailbox must be one of the domain's.",
@@ -317,6 +332,7 @@ export function createDomainService({
         })
         .where(eq(domains.id, id))
         .run();
+      reportTo(row.ownerId, actorId);
       return view(require(id));
     },
 
@@ -326,6 +342,7 @@ export function createDomainService({
         throw new HTTPException(409, { message: 'Delete the mailboxes of the domain first.' });
       }
       database.delete(domains).where(eq(domains.id, id)).run();
+      reportTo(row.ownerId, actorId);
       void activity?.record({
         level: 'info',
         action: 'mail:domain-removed',

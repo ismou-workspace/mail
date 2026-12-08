@@ -1,10 +1,11 @@
-import { invalidateEntities } from '@ismou-workspace/app-react';
+import { entityQueryKeys, invalidateEntities } from '@ismou-workspace/app-react';
 import { MAILBOX_TYPE_ID } from '@ismou-workspace/mail-contracts';
 import type { MailLinkInput } from '@ismou-workspace/mail-contracts/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createLink, deleteLink, fetchLinks, updateLink } from '../../api/mail.api';
 
-const LINKS_KEY = ['mail', 'links'] as const;
+/** Linked mailboxes are mailboxes: fresh again as they change. */
+export const LINKS_KEY = [...entityQueryKeys.lists(MAILBOX_TYPE_ID), 'links'] as const;
 
 /** The account's mailboxes linked over IMAP and SMTP. */
 export function useLinks() {
@@ -15,11 +16,8 @@ function useLinkChange<Input>(run: (input: Input) => Promise<unknown>) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: run,
-    onSuccess: () =>
-      Promise.all([
-        queryClient.invalidateQueries({ queryKey: LINKS_KEY }),
-        invalidateEntities(queryClient, MAILBOX_TYPE_ID),
-      ]),
+    // The links among them.
+    onSuccess: () => invalidateEntities(queryClient, MAILBOX_TYPE_ID),
   });
 }
 

@@ -61,9 +61,19 @@ type EmailPage = EntityList<Email>;
 
 const listsKey = entityQueryKeys.lists(EMAIL_TYPE_ID);
 
-function scopeKey({ mailbox, folder, search }: EmailScope) {
-  return [...listsKey, 'mail', mailbox ? entityKey(mailbox) : null, folder, search] as const;
-}
+/** The keys of the queries over emails: under the emails' lists, fresh again as they change. */
+export const emailQueryKeys = {
+  /** Every list a scope shows, page after page. */
+  scopes: [...listsKey, 'mail'] as const,
+  scope: ({ mailbox, folder, search }: EmailScope) =>
+    [...listsKey, 'mail', mailbox ? entityKey(mailbox) : null, folder, search] as const,
+  email: (ref: EmailRef) =>
+    [...listsKey, 'email', ref.providerId, ref.ownerId, ref.emailId] as const,
+  /** An email's content (`entityKey`). */
+  body: (key: string | null) => [...listsKey, 'body', key] as const,
+  /** What the search palette finds. */
+  palette: (search: string) => [...listsKey, 'palette', search] as const,
+};
 
 function listParams({ mailbox, folder, search }: EmailScope, before: string | undefined) {
   const params: Record<string, string> = {
@@ -112,7 +122,7 @@ export function useEmailList(scope: EmailScope) {
     ? { only: [scope.mailbox.providerId] }
     : undefined;
   const query = useInfiniteQuery({
-    queryKey: scopeKey(scope),
+    queryKey: emailQueryKeys.scope(scope),
     queryFn: ({ pageParam, signal }) =>
       listEntities(
         EMAIL_TYPE_ID,
@@ -134,7 +144,7 @@ function updateCachedEmails(
   update: (entity: EmailEntity) => EmailEntity | null,
 ) {
   queryClient.setQueriesData<InfiniteData<EmailPage, string | undefined>>(
-    { queryKey: listsKey },
+    { queryKey: emailQueryKeys.scopes },
     (data) =>
       data?.pages
         ? {
@@ -148,19 +158,16 @@ function updateCachedEmails(
   );
 }
 
-/** After emails changed: their lists, and the mailboxes' folders and counts. */
+/** After emails changed: their lists, and the mailboxes with their folders and counts. */
 function refresh(queryClient: QueryClient) {
-  return Promise.all([
-    invalidateEntities(queryClient, EMAIL_TYPE_ID, MAILBOX_TYPE_ID),
-    queryClient.invalidateQueries({ queryKey: ['mail', 'folders'] }),
-  ]);
+  return invalidateEntities(queryClient, EMAIL_TYPE_ID, MAILBOX_TYPE_ID);
 }
 
 /** One email of any provider: from a list on screen, else read from its provider. */
 export function useEmail(ref: EmailRef) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ['mail', 'email', ref.providerId, ref.ownerId, ref.emailId],
+    queryKey: emailQueryKeys.email(ref),
     queryFn: async ({ signal }) => {
       const key = entityKey({
         providerId: ref.providerId,
@@ -168,7 +175,7 @@ export function useEmail(ref: EmailRef) {
         id: ref.emailId,
       });
       const cached = queryClient
-        .getQueriesData<InfiniteData<EmailPage>>({ queryKey: listsKey })
+        .getQueriesData<InfiniteData<EmailPage>>({ queryKey: emailQueryKeys.scopes })
         .flatMap(([, data]) => data?.pages?.flatMap((page) => page.entities) ?? [])
         .find((entity) => entityKey(entity) === key);
       if (cached) return cached;
@@ -191,7 +198,7 @@ export function useEmail(ref: EmailRef) {
 /** An email's content: its HTML and its text. */
 export function useEmailBody(email: EmailEntity | undefined) {
   return useQuery({
-    queryKey: ['mail', 'body', email ? entityKey(email) : null],
+    queryKey: emailQueryKeys.body(email ? entityKey(email) : null),
     queryFn: ({ signal }) => fetchEmailBody(email as EmailEntity, signal),
     enabled: email !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
@@ -205,7 +212,7 @@ const fetchEmailBody = (email: EmailEntity, signal: AbortSignal) =>
 
 /** An email's body, as a query (fetched outside a component: a draft opened from a row). */
 export const emailBodyQuery = (email: EmailEntity) => ({
-  queryKey: ['mail', 'body', entityKey(email)],
+  queryKey: emailQueryKeys.body(entityKey(email)),
   queryFn: ({ signal }: { signal: AbortSignal }) => fetchEmailBody(email, signal),
   staleTime: Number.POSITIVE_INFINITY,
 });
@@ -244,7 +251,11 @@ export function useUpdateEmail() {
     },
     onSuccess: ({ entity }) => {
       queryClient.setQueryData(
-        ['mail', 'email', entity.providerId, entity.ownerId, entity.id],
+        emailQueryKeys.email({
+          providerId: entity.providerId,
+          ownerId: entity.ownerId,
+          emailId: entity.id,
+        }),
         entity,
       );
     },

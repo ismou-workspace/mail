@@ -395,9 +395,9 @@ export function createEmailRepository(database: MailDatabase, store: EmailStore)
       });
     },
 
-    /** Deletes emails for good: rows, words and bytes. */
-    async delete(ids: readonly string[]): Promise<void> {
-      if (ids.length === 0) return;
+    /** Deletes emails for good: rows, words and bytes. The mailboxes they were in. */
+    async delete(ids: readonly string[]): Promise<string[]> {
+      if (ids.length === 0) return [];
       const rows = database
         .select()
         .from(emails)
@@ -411,6 +411,7 @@ export function createEmailRepository(database: MailDatabase, store: EmailStore)
         }
       });
       await Promise.all(rows.map((row) => store.delete(row.id)));
+      return [...new Set(rows.map((row) => row.mailboxId))];
     },
 
     inFolder(folderId: string): EmailRow[] {
