@@ -2,8 +2,9 @@
   "id": "mail",
   "name": "Mail",
   "description": "Mailboxes on your own domains, and every other one linked over IMAP or through Gmail.",
-  "version": "0.5.2",
+  "version": "0.6.0",
   "icon": "icon.svg",
+  "core": "0.11.0",
   "runtime": 1,
   "bundle": {
     "url": "https://github.com/ismou-workspace/mail/releases/download/v0.5.2/ismou-mail-0.5.2.tar.gz",
