@@ -1,8 +1,12 @@
 name: Release
 
-# A version tag (v0.2.0, the version of ismou-app.json and contracts/package.json) releases the app:
-# its marketplace bundle on a GitHub release, named by ismou-app.json on main (the repository's
-# address is its marketplace entry), its entity types on npm, its image on ghcr.io.
+# The same file in every app's repository: what differs between apps is read from them.
+#
+# A version tag (v0.2.0, the version of ismou-app.json) releases the app: its marketplace bundle
+# on a GitHub release, named by ismou-app.json on main (the repository's address is its
+# marketplace entry), and its image on ghcr.io. An app declaring entity types of its own publishes
+# them too: its contracts package (contracts/package.json, not private), versioned with the app,
+# on npm.
 on:
   push:
     tags: ["v*"]
@@ -32,12 +36,16 @@ jobs:
   release:
     runs-on: ubuntu-latest
     steps:
-      # git checks it out itself, as in the platform's other repositories (SHA-256 there).
+      # actions/checkout can't fetch a SHA-256 repository: git checks it out itself, in the
+      # repository's object format (SHA-256, or SHA-1 for one created on GitHub's site).
       - name: Check out
         run: |
-          git init --quiet --object-format=sha1 .
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet --depth 1 origin "refs/tags/$TAG"
+          for format in sha256 sha1; do
+            rm -rf .git
+            git init --quiet --object-format="$format" .
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            git fetch --quiet --depth 1 origin "refs/tags/$TAG" 2>/dev/null && break
+          done
           git checkout --quiet FETCH_HEAD
         env:
           GH_TOKEN: ${{ github.token }}
@@ -47,36 +55,49 @@ jobs:
           node-version-file: .node-version
           cache: pnpm
           registry-url: https://registry.npmjs.org
+      - name: Read the app
+        id: app
+        run: |
+          {
+            echo "id=$(node -p "require('./ismou-app.json').id")"
+            echo "name=$(node -p "require('./ismou-app.json').name")"
+            echo "contracts=$(node -p "require('./contracts/package.json').name")"
+            echo "publishes=$(node -p "require('./contracts/package.json').private !== true")"
+          } >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       - name: Check the tag names the app's version
         run: |
           version="${TAG#v}"
           test "$(node -p "require('./ismou-app.json').version")" = "$version" || { echo "ismou-app.json is not $version"; exit 1; }
-          test "$(node -p "require('./contracts/package.json').version")" = "$version" || { echo "contracts/package.json is not $version"; exit 1; }
+          if [ "$PUBLISHES" = true ]; then
+            test "$(node -p "require('./contracts/package.json').version")" = "$version" || { echo "contracts/package.json is not $version"; exit 1; }
+          fi
+        env:
+          PUBLISHES: ${{ steps.app.outputs.publishes }}
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
       - name: Pack the marketplace bundle
-        run: pnpm --filter @ismou-workspace/mail-api exec ismou-pack-app .. ../dist --bundle-base "https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/"
+        run: pnpm --filter "@ismou-workspace/${{ steps.app.outputs.id }}-api" exec ismou-pack-app .. ../dist --bundle-base "https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/"
       - name: Publish the bundle on a GitHub release
-        run: gh release create "$TAG" dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "Mail ${TAG#v}" --generate-notes
+        run: gh release create "$TAG" dist/*.tar.gz --repo "$GITHUB_REPOSITORY" --title "${{ steps.app.outputs.name }} ${TAG#v}" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-      # The entity types it provides, packed from the tag (published last, below).
-      - if: ${{ !inputs.refresh }}
-        run: pnpm --filter @ismou-workspace/mail-contracts exec pnpm pack --pack-destination "$RUNNER_TEMP/contracts"
+      # The entity types, packed from the tag (published last, below).
+      - name: Pack the entity types
+        if: ${{ steps.app.outputs.publishes == 'true' && !inputs.refresh }}
+        run: pnpm --filter "${{ steps.app.outputs.contracts }}" exec pnpm pack --pack-destination "$RUNNER_TEMP/contracts"
       - name: Name the bundle in ismou-app.json on main
         run: |
           cp dist/ismou-app.json "$RUNNER_TEMP/ismou-app.json"
-          git fetch origin main
-          git checkout main
+          git fetch --quiet origin main
+          git checkout --quiet -B main FETCH_HEAD
           cp "$RUNNER_TEMP/ismou-app.json" ismou-app.json
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git commit -am "Name the bundle of $TAG"
-          git push origin main
+          git commit --quiet -am "Name the bundle of $TAG"
+          git push --quiet origin main
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:
@@ -85,15 +106,28 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
       - uses: docker/build-push-action@v6
         with:
-          # The checkout above, as in the platform's other repositories.
+          # The checkout above: Docker can't fetch a SHA-256 repository either.
           context: .
           push: true
           tags: |
             ghcr.io/${{ github.repository }}:${{ env.TAG }}
             ghcr.io/${{ github.repository }}:latest
       # The entity types, for the apps using them: npm trusted publishing, no token. Last, so the
-      # marketplace and the image never wait on npm. npm trusts the workflow that started the
-      # run: called by sdk-refresh.yml, this one can't publish, and needn't (a refresh changes no
-      # entity type; their last version stays).
-      - if: ${{ !inputs.refresh }}
-        run: npm publish "$RUNNER_TEMP"/contracts/*.tgz --access public
+      # marketplace and the image never wait on npm. npm trusts the workflow that started the run:
+      # called by sdk-refresh.yml, this one can't publish, and needn't (a refresh changes no entity
+      # type; their last version stays). npm trusts a workflow only for a package it has: a
+      # package's first version is published by hand, then this workflow trusted on npmjs.com.
+      - name: Publish the entity types
+        if: ${{ steps.app.outputs.publishes == 'true' && !inputs.refresh }}
+        run: |
+          # The tag's version: checked above to be the package's.
+          version="${TAG#v}"
+          if ! npm view "$CONTRACTS" version > /dev/null 2>&1; then
+            echo "::warning::$CONTRACTS isn't on npm yet: publish its first version by hand, then trust this workflow on npmjs.com."
+          elif [ -n "$(npm view "$CONTRACTS@$version" version 2>/dev/null)" ]; then
+            echo "$CONTRACTS@$version is on npm already."
+          else
+            npm publish "$RUNNER_TEMP"/contracts/*.tgz --access public
+          fi
+        env:
+          CONTRACTS: ${{ steps.app.outputs.contracts }}

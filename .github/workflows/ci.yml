@@ -1,5 +1,6 @@
 name: CI
 
+# The same file in every app's repository.
 on:
   push:
     branches: [main]
@@ -12,12 +13,16 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      # git checks it out itself, as in the platform's other repositories (SHA-256 there).
+      # actions/checkout can't fetch a SHA-256 repository: git checks it out itself, in the
+      # repository's object format (SHA-256, or SHA-1 for one created on GitHub's site).
       - name: Check out
         run: |
-          git init --quiet --object-format=sha1 .
-          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git fetch --quiet --depth 1 origin "$GITHUB_SHA"
+          for format in sha256 sha1; do
+            rm -rf .git
+            git init --quiet --object-format="$format" .
+            git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+            git fetch --quiet --depth 1 origin "$GITHUB_SHA" 2>/dev/null && break
+          done
           git checkout --quiet FETCH_HEAD
         env:
           GH_TOKEN: ${{ github.token }}
