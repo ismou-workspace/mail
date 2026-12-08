@@ -48,7 +48,7 @@ import { useFolderName } from '../mailboxes/folders';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { EMAIL_DRAG_TYPE, useMailSelection } from './mail-selection';
 import { type ManyChange, mailboxOfEmail, useEmailActions } from './use-email-actions';
-import { type EmailEntity, emailBodyQuery, useEmailList } from './use-emails';
+import { attachmentUrl, type EmailEntity, emailBodyQuery, useEmailList } from './use-emails';
 import { useMailDates } from './use-mail-dates';
 import { useMailLocation } from './use-mail-location';
 
@@ -90,7 +90,8 @@ interface EmailRowProps {
 
 /**
  * One email: its sender's letter, which picks it (apart from opening it, which the rest of the
- * row does), who wrote it and its subject, bold until read, then quieter, its files under them.
+ * row does), who wrote it and its subject, bold until read, then quieter, its files under them,
+ * each downloading.
  * Dragged onto a folder of the sidebar, it moves there with the other picked ones; dragged while
  * not picked, it is picked alone first. Its menu acts the same way: on the picked emails when it
  * is one of them, else it is picked alone first.
@@ -162,21 +163,6 @@ function EmailRow({
           </time>
         </Inline>
       </RowMeta>
-      {files.length > 0 && (
-        <RowSubline aria-label={t.list.attachments}>
-          {files.slice(0, SHOWN_FILES).map((attachment) => (
-            <AttachmentChip
-              key={attachment.id}
-              size="sm"
-              name={attachment.name}
-              contentType={attachment.contentType}
-            />
-          ))}
-          {files.length > SHOWN_FILES && (
-            <Badge variant="subtle">{t.list.moreAttachments(files.length - SHOWN_FILES)}</Badge>
-          )}
-        </RowSubline>
-      )}
     </>
   );
   return (
@@ -210,6 +196,22 @@ function EmailRow({
           <RowTarget ref={drag.ref} {...drag.props} asChild>
             <Link to={location.emailTo(email)}>{target}</Link>
           </RowTarget>
+        )}
+        {files.length > 0 && (
+          <RowSubline aria-label={t.list.attachments}>
+            {files.slice(0, SHOWN_FILES).map((attachment) => (
+              <AttachmentChip
+                key={attachment.id}
+                size="sm"
+                name={attachment.name}
+                contentType={attachment.contentType}
+                href={attachmentUrl(email, attachment.id)}
+              />
+            ))}
+            {files.length > SHOWN_FILES && (
+              <Badge variant="subtle">{t.list.moreAttachments(files.length - SHOWN_FILES)}</Badge>
+            )}
+          </RowSubline>
         )}
         {context.writable && (
           <RowAction>

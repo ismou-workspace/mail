@@ -21,8 +21,14 @@ export function EmailFrame({ html, title }: EmailFrameProps) {
     if (!frame) return;
     let observer: ResizeObserver | undefined;
     const measure = () => {
-      const body = frame.contentDocument?.documentElement;
-      if (body) setHeight(body.scrollHeight);
+      const root = frame.contentDocument?.documentElement;
+      if (!root) return;
+      // Its margins follow the panel's gutter, which changes with the window's width.
+      root.style.setProperty(
+        '--gutter',
+        getComputedStyle(frame).getPropertyValue('--frame-gutter'),
+      );
+      setHeight(root.scrollHeight);
     };
     const onLoad = () => {
       measure();

@@ -21,16 +21,23 @@ export interface PreparedHtml {
 const REMOVED = 'script, iframe, frame, frameset, object, embed, applet, base, meta, link, form';
 
 /**
- * A few defaults under the sender's styles, which come after them and win: a sans-serif font
- * rather than the browser's serif one.
+ * Our defaults, under the sender's styles, which come after them and win: a sans-serif text of
+ * the app's size; margins in line with the reader's head (`--gutter`, which the frame sets);
+ * pictures no wider than the panel; long words and addresses wrapping; quotes (an answer's
+ * history) set apart by a bar; preformatted text wrapping.
  */
-const DEFAULT_STYLE = 'body{font-family:system-ui,sans-serif}';
+const DEFAULT_STYLE = [
+  'body{margin:1.25rem var(--gutter,1rem);font:14px/1.5 system-ui,sans-serif;overflow-wrap:break-word}',
+  'img{max-width:100%;height:auto}',
+  'blockquote{margin:0;padding-left:1em;border-left:2px solid #d4d4d8;color:#52525b}',
+  'pre{white-space:pre-wrap}',
+].join('');
 
 /**
  * The frame's own rules: what the sender's HTML may load, where its links open, and our few
  * default styles; otherwise the email shows as its own page would.
  */
-function head(origin: string): string {
+function head(origin: string, styles = ''): string {
   const policy = [
     "default-src 'none'",
     `img-src data: blob: ${origin}`,
@@ -42,6 +49,7 @@ function head(origin: string): string {
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<base target="_blank">',
     `<style>${DEFAULT_STYLE}</style>`,
+    styles,
   ].join('');
 }
 
@@ -87,8 +95,12 @@ export function prepareHtml(source: string, options: HtmlOptions): PreparedHtml 
     link.setAttribute('target', '_blank');
     link.setAttribute('rel', 'noopener noreferrer');
   }
+  // The sender's styles in its head, kept after ours (the policy keeps them from loading anything).
+  const styles = [...document.head.querySelectorAll('style')]
+    .map((style) => style.outerHTML)
+    .join('');
   return {
-    html: `<!doctype html><html><head>${head(options.origin)}</head><body>${document.body.innerHTML}</body></html>`,
+    html: `<!doctype html><html><head>${head(options.origin, styles)}</head><body>${document.body.innerHTML}</body></html>`,
     blocked,
   };
 }
@@ -99,5 +111,5 @@ export function textDocument(text: string, origin: string): string {
     /\bhttps?:\/\/[^\s<>"]+/g,
     (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`,
   );
-  return `<!doctype html><html><head>${head(origin)}</head><body><pre style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 system-ui,sans-serif">${linked}</pre></body></html>`;
+  return `<!doctype html><html><head>${head(origin)}</head><body><pre style="margin:0;font:inherit">${linked}</pre></body></html>`;
 }
