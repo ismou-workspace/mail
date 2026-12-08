@@ -27,13 +27,17 @@ export function createPreferencesService(database: MailDatabase) {
         .from(preferences)
         .where(eq(preferences.accountId, accountId))
         .get();
-      return { ...DEFAULT_MAIL_PREFERENCES, ...row?.data };
+      // Known fields only: one a former version kept (the undo delay) stays out.
+      const { remoteImages, imageSenders, blockedSenders } = {
+        ...DEFAULT_MAIL_PREFERENCES,
+        ...row?.data,
+      };
+      return { remoteImages, imageSenders, blockedSenders };
     },
 
     update(accountId: string, input: MailPreferencesInput): MailPreferences {
       const next: MailPreferences = {
         ...this.get(accountId),
-        ...(input.undoSendSeconds !== undefined ? { undoSendSeconds: input.undoSendSeconds } : {}),
         ...(input.remoteImages !== undefined ? { remoteImages: input.remoteImages } : {}),
         ...(input.imageSenders ? { imageSenders: normalizeSenders(input.imageSenders) } : {}),
         ...(input.blockedSenders ? { blockedSenders: normalizeSenders(input.blockedSenders) } : {}),

@@ -65,7 +65,6 @@ describe('the mail server settings', () => {
         username: 'ada',
         password: 'secret',
       },
-      spamhausKey: 'key1234',
     });
 
     await settings.update({ dailyRecipientLimit: 50 });
@@ -73,7 +72,6 @@ describe('the mail server settings', () => {
       hostname: HOSTNAME,
       outbound: 'relay',
       dailyRecipientLimit: 50,
-      spamhausKey: 'key1234',
       relay: { host: 'smtp-relay.example.com', password: 'secret' },
     });
 
@@ -87,7 +85,7 @@ describe('the mail server settings', () => {
     await expect(settings.update({ relay: null })).rejects.toThrow(/relay/);
 
     const view = settings.view({ listening: false, error: null });
-    expect(view).toMatchObject({ hostnameDetected: false, spamhausKeyHint: '1234' });
+    expect(view).toMatchObject({ hostnameDetected: false });
     expect(view.relay?.passwordHint).toBeTruthy();
   });
 

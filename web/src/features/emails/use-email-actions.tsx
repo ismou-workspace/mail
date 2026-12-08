@@ -57,6 +57,18 @@ export function mailboxOfEmail(
   );
 }
 
+/** A change to several emails at once: a mark, a move (to a role's folder, or one folder). */
+export type ManyChange =
+  | 'read'
+  | 'unread'
+  | 'flag'
+  | 'unflag'
+  | 'archive'
+  | 'inbox'
+  | 'spam'
+  | 'trash'
+  | { folder: string };
+
 /** Folders emails stay in: a draft until it is sent, what was sent. Nothing moves in or out. */
 export const FIXED_ROLES: readonly MailFolderRole[] = ['drafts', 'sent'];
 
@@ -118,7 +130,27 @@ export function useEmailActions() {
     const fixed = draft || inRole('sent');
     /** A draft is deleted, never trashed. */
     const deletable = draft && can(email, emailType, provider, 'delete');
-    return { mailbox, list, roleOf, writable, inRole, provider, draft, fixed, deletable };
+    /** In the trash: restored, or deleted for good, never trashed again. */
+    const trashed = inRole('trash');
+    /** It may be deleted for good: from the trash or the spam. */
+    const forever =
+      writable &&
+      (trashed || inRole('spam')) &&
+      mailbox.data.capabilities.deleteForever &&
+      can(email, emailType, provider, 'delete');
+    return {
+      mailbox,
+      list,
+      roleOf,
+      writable,
+      inRole,
+      provider,
+      draft,
+      fixed,
+      deletable,
+      trashed,
+      forever,
+    };
   }
 
   const move = (email: EmailEntity, folder: string) => {
@@ -148,6 +180,16 @@ export function useEmailActions() {
       );
     });
 
+  /** Whether a mailbox's trash may be emptied. */
+  const canEmptyTrash = (mailbox: MailboxEntity) =>
+    mailbox.data.capabilities.deleteForever &&
+    can(
+      mailbox,
+      mailboxType,
+      providerOf(mailboxes.data?.providers, mailbox),
+      MAILBOX_OPERATIONS.emptyFolder,
+    );
+
   /** Emails dropped in a folder of their mailbox: the trash trashes them, others take them. */
   const moveInto = (mailbox: MailboxEntity, folder: MailFolder, emails: readonly EmailEntity[]) =>
     bulk.mutate(
@@ -158,6 +200,7 @@ export function useEmailActions() {
 
   const actions = {
     contextOf,
+    canEmptyTrash,
     canMoveInto,
     moveInto,
     markSeen: (email: EmailEntity, seen: boolean) => update.mutate({ email, change: { seen } }),
@@ -168,19 +211,166 @@ export function useEmailActions() {
       const archive = context.roleOf('archive');
       if (archive && !context.fixed) move(email, archive.id);
     },
-    /** To the trash; a draft is deleted. */
+    /** To the trash; a draft, or what the trash holds, is deleted. */
     trash: (email: EmailEntity) => {
-      const { mailbox, draft, deletable } = contextOf(email);
-      if (draft) {
-        if (deletable) remove.mutate(email);
+      const { mailbox, draft, deletable, trashed, forever } = contextOf(email);
+      if (draft || trashed) {
+        if (deletable || forever) remove.mutate(email);
       } else if (mailbox) bulk.mutate({ mailbox, emails: [email], action: 'trash' });
     },
     deleteForever: (email: EmailEntity) => remove.mutate(email),
     error: update.error ?? bulk.error ?? remove.error,
   };
 
-  /** The menu of an email, in a row or in the reader. */
-  function menuFor(email: EmailEntity): EntityMenuAction[] {
+  /**
+   * One change to several emails, mailbox by mailbox, each email only where it applies: marks to
+   * the writable ones; a move to those not fixed nor there already (by the folder's role in each
+   * mailbox); the trash takes the others, while a draft, or what the trash holds, is deleted.
+   */
+  async function applyMany(emails: readonly EmailEntity[], change: ManyChange) {
+    const groups = new Map<string, { mailbox: MailboxEntity; emails: EmailEntity[] }>();
+    for (const email of emails) {
+      const { mailbox, writable } = contextOf(email);
+      if (!mailbox || !writable) continue;
+      const key = entityKey(mailbox);
+      const group = groups.get(key) ?? { mailbox, emails: [] };
+      group.emails.push(email);
+      groups.set(key, group);
+    }
+    for (const { mailbox, emails: group } of groups.values()) {
+      if (change === 'read' || change === 'unread' || change === 'flag' || change === 'unflag') {
+        await bulk.mutateAsync({ mailbox, emails: group, action: change });
+      } else if (change === 'trash') {
+        const gone = group.filter((email) => {
+          const context = contextOf(email);
+          return context.draft ? context.deletable : context.trashed && context.forever;
+        });
+        const trashed = group.filter((email) => {
+          const context = contextOf(email);
+          return !context.draft && !context.trashed;
+        });
+        if (gone.length > 0) await bulk.mutateAsync({ mailbox, emails: gone, action: 'delete' });
+        if (trashed.length > 0)
+          await bulk.mutateAsync({ mailbox, emails: trashed, action: 'trash' });
+      } else {
+        const list = folders.get(entityKey(mailbox)) ?? [];
+        const folder =
+          typeof change === 'string'
+            ? list.find((item) => item.role === change)
+            : list.find((item) => item.id === change.folder);
+        if (!folder) continue;
+        const movable = group.filter((email) => canMoveInto(mailbox, folder, [email]));
+        if (movable.length > 0) moveInto(mailbox, folder, movable);
+      }
+    }
+  }
+
+  /** What applies to every one of several emails (a row's menu on the picked ones). */
+  function menuForMany(emails: readonly EmailEntity[]): EntityMenuAction[] {
+    const contexts = emails.map(contextOf);
+    if (contexts.length === 0 || !contexts.every((context) => context.writable)) return [];
+    const run = (change: ManyChange) => () => void applyMany(emails, change);
+    const every = (test: (context: (typeof contexts)[number]) => boolean) => contexts.every(test);
+    /** Each email may go to its mailbox's folder of that role, none being there already. */
+    const toRole = (role: MailFolderRole) =>
+      every((context) => !context.fixed && !!context.roleOf(role) && !context.inRole(role));
+    const menu: EntityMenuAction[] = [];
+    if (emails.some((email) => !email.data.seen)) {
+      menu.push({
+        id: 'read',
+        label: t.markRead,
+        icon: <EnvelopeOpenIcon />,
+        onSelect: run('read'),
+      });
+    }
+    if (emails.some((email) => email.data.seen)) {
+      menu.push({
+        id: 'unread',
+        label: t.markUnread,
+        icon: <EnvelopeSimpleIcon />,
+        onSelect: run('unread'),
+      });
+    }
+    const allFlagged = emails.every((email) => email.data.flagged);
+    menu.push({
+      id: 'flag',
+      label: allFlagged ? t.unflag : t.flag,
+      icon: <StarIcon />,
+      onSelect: run(allFlagged ? 'unflag' : 'flag'),
+    });
+    if (toRole('archive')) {
+      menu.push({
+        id: 'archive',
+        label: t.archive,
+        icon: <ArchiveIcon />,
+        onSelect: run('archive'),
+      });
+    }
+    if (toRole('inbox')) {
+      menu.push({
+        id: 'inbox',
+        label: every((context) => context.inRole('spam'))
+          ? t.notSpam
+          : every((context) => context.trashed)
+            ? t.restore
+            : t.toInbox,
+        icon: <TrayIcon />,
+        onSelect: run('inbox'),
+      });
+    }
+    if (toRole('spam')) {
+      menu.push({ id: 'spam', label: t.spam, icon: <WarningOctagonIcon />, onSelect: run('spam') });
+    }
+    // Moved elsewhere only together, from one mailbox.
+    const [first] = contexts;
+    const mailbox = first?.mailbox;
+    if (mailbox && every((context) => context.mailbox === mailbox)) {
+      const targets = sortFolders(first.list).filter((folder) =>
+        canMoveInto(mailbox, folder, emails),
+      );
+      if (targets.length > 0) {
+        menu.push({
+          id: 'move',
+          label: t.moveTo,
+          icon: <FolderSimpleIcon />,
+          choices: targets.map((folder) => ({
+            id: folder.id,
+            label: folderName(folder),
+            onSelect: run({ folder: folder.id }),
+          })),
+        });
+      }
+    }
+    if (every((context) => context.trashed && context.forever)) {
+      menu.push({
+        id: 'delete',
+        label: t.deleteForever,
+        icon: <TrashIcon />,
+        destructive: true,
+        onSelect: run('trash'),
+      });
+    } else if (every((context) => context.draft && context.deletable)) {
+      menu.push({
+        id: 'delete',
+        label: t.deleteDraft,
+        icon: <TrashIcon />,
+        destructive: true,
+        onSelect: run('trash'),
+      });
+    } else if (every((context) => !context.trashed && (!context.draft || context.deletable))) {
+      menu.push({
+        id: 'trash',
+        label: t.trash,
+        icon: <TrashIcon />,
+        destructive: true,
+        onSelect: run('trash'),
+      });
+    }
+    return menu;
+  }
+
+  /** The menu of an email, in a row or in the reader (which alone offers to download it). */
+  function menuFor(email: EmailEntity, { download = false } = {}): EntityMenuAction[] {
     const context = contextOf(email);
     const menu: EntityMenuAction[] = [];
     if (context.writable) {
@@ -221,7 +411,7 @@ export function useEmailActions() {
       if (inbox && !context.inRole('inbox')) {
         menu.push({
           id: 'inbox',
-          label: context.inRole('spam') ? t.notSpam : t.toInbox,
+          label: context.inRole('spam') ? t.notSpam : context.trashed ? t.restore : t.toInbox,
           icon: <TrayIcon />,
           onSelect: () => move(email, inbox.id),
         });
@@ -253,14 +443,16 @@ export function useEmailActions() {
         });
       }
     }
-    menu.push({
-      id: 'download',
-      label: t.download,
-      icon: <DownloadSimpleIcon />,
-      onSelect: () => {
-        window.location.assign(rawUrl(email));
-      },
-    });
+    if (download) {
+      menu.push({
+        id: 'download',
+        label: t.download,
+        icon: <DownloadSimpleIcon />,
+        onSelect: () => {
+          window.location.assign(rawUrl(email));
+        },
+      });
+    }
     if (context.draft) {
       if (context.deletable) {
         menu.push({
@@ -271,31 +463,39 @@ export function useEmailActions() {
           onSelect: () => actions.deleteForever(email),
         });
       }
-    } else if (context.writable) {
-      const forever =
-        (context.inRole('trash') || context.inRole('spam')) &&
-        context.mailbox?.data.capabilities.deleteForever &&
-        can(email, emailType, context.provider, 'delete');
-      menu.push(
-        forever
-          ? {
-              id: 'delete',
-              label: t.deleteForever,
-              icon: <TrashIcon />,
-              destructive: true,
-              onSelect: () => actions.deleteForever(email),
-            }
-          : {
-              id: 'trash',
-              label: t.trash,
-              icon: <TrashIcon />,
-              destructive: true,
-              onSelect: () => actions.trash(email),
-            },
-      );
+    } else if (context.forever) {
+      menu.push({
+        id: 'delete',
+        label: t.deleteForever,
+        icon: <TrashIcon />,
+        destructive: true,
+        onSelect: () => actions.deleteForever(email),
+      });
+    } else if (context.writable && !context.trashed) {
+      menu.push({
+        id: 'trash',
+        label: t.trash,
+        icon: <TrashIcon />,
+        destructive: true,
+        onSelect: () => actions.trash(email),
+      });
     }
     return menu;
   }
 
-  return { ...actions, menuFor, mailboxes: mailboxes.data, folders };
+  /** The menu of what is picked: one email's own, or what applies to all of several. */
+  function menuForItems(emails: readonly EmailEntity[]): EntityMenuAction[] {
+    const [only] = emails;
+    if (only && emails.length === 1) return menuFor(only);
+    return menuForMany(emails);
+  }
+
+  return {
+    ...actions,
+    applyMany,
+    menuFor,
+    menuForItems,
+    mailboxes: mailboxes.data,
+    folders,
+  };
 }

@@ -54,7 +54,7 @@ export interface MailAppOptions {
   activity?: CoreActivityClient;
   /** Outbound HTTP to the core (tests). */
   fetch?: typeof globalThis.fetch;
-  /** Outbound HTTP elsewhere: autoconfig files, rspamd (tests). */
+  /** Outbound HTTP elsewhere: autoconfig files (tests). */
   webFetch?: typeof globalThis.fetch;
   dns?: DnsResolver;
   store?: EmailStore;
@@ -179,7 +179,6 @@ export async function createMailApp(options: MailAppOptions) {
     delivery,
     dns,
     logger,
-    fetch: options.webFetch,
     now,
   });
   const listener = createSmtpListener({

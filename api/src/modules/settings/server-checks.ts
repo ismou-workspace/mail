@@ -1,13 +1,7 @@
 import { connect } from 'node:net';
 import type { MailServerChecks } from '@ismou-workspace/mail-contracts/api';
 import { type DnsResolver, normalizeName, orNone } from '../dns/dns-resolver';
-import {
-  blocklistName,
-  blocklistsListing,
-  blocklistsOf,
-  checkReverseDns,
-  sendingAddresses,
-} from '../dns/mail-dns';
+import { blocklistsListing, checkReverseDns, sendingAddresses } from '../dns/mail-dns';
 import { proxyOf } from '../dns/proxies';
 import type { smtpCheck } from '../outbound/smtp-client';
 import type { ServerSettings } from './server-settings.service';
@@ -205,7 +199,7 @@ export async function checkServer(
 
   checks.push(await checkReceiving(settings, listener, addresses.ipv4, proxy, greetingOf));
 
-  const blocklists = blocklistsOf(settings);
+  const blocklists = settings.blocklists;
   if (relay || addresses.ipv4.length === 0 || blocklists.length === 0) {
     checks.push({
       id: 'blocklists',
@@ -216,7 +210,7 @@ export async function checkServer(
     const listed: string[] = [];
     for (const address of addresses.ipv4) {
       for (const blocklist of await blocklistsListing(dns, address, blocklists))
-        listed.push(`${address} on ${blocklistName(blocklist)}`);
+        listed.push(`${address} on ${blocklist}`);
     }
     checks.push(
       listed.length === 0

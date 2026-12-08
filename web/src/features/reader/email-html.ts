@@ -21,8 +21,14 @@ export interface PreparedHtml {
 const REMOVED = 'script, iframe, frame, frameset, object, embed, applet, base, meta, link, form';
 
 /**
- * The frame's own rules: what the sender's HTML may load, and where its links open. No style of
- * ours: the email shows as its own page would, with the browser's defaults.
+ * A few defaults under the sender's styles, which come after them and win: a sans-serif font
+ * rather than the browser's serif one.
+ */
+const DEFAULT_STYLE = 'body{font-family:system-ui,sans-serif}';
+
+/**
+ * The frame's own rules: what the sender's HTML may load, where its links open, and our few
+ * default styles; otherwise the email shows as its own page would.
  */
 function head(origin: string): string {
   const policy = [
@@ -35,6 +41,7 @@ function head(origin: string): string {
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<base target="_blank">',
+    `<style>${DEFAULT_STYLE}</style>`,
   ].join('');
 }
 

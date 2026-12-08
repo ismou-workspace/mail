@@ -4,7 +4,6 @@ import { LockIcon } from '@phosphor-icons/react';
 import { HostedMailboxesSection } from '../features/administration/hosted-mailboxes-section';
 import { QueueSection } from '../features/administration/queue-section';
 import {
-  AdvancedSection,
   PoliciesSection,
   SendingSection,
   ServerStatusSection,
@@ -15,8 +14,8 @@ import { useMessages } from '../translations';
 
 /**
  * The mail server for administrators, from what everyone needs to what only some set up: its
- * status, the domains and mailboxes, how it sends, accounts' rights and limits, the delivery
- * queue, then filtering services.
+ * status, the domains and mailboxes, how it sends, accounts' rights and limits, then the delivery
+ * queue.
  */
 export function AdministrationPage() {
   const t = useMessages().administration;
@@ -32,7 +31,6 @@ export function AdministrationPage() {
           <SendingSection />
           <PoliciesSection />
           <QueueSection />
-          <AdvancedSection />
         </Stack>
       ) : (
         <EmptyState

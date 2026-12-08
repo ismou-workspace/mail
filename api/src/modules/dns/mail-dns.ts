@@ -61,12 +61,9 @@ export async function checkReverseDns(
   return { status: confirmed.length > 0 ? 'warning' : 'error', names };
 }
 
-/** The Spamhaus zone a DQS key opens (Spamhaus refuses public resolvers). */
-export const spamhausZone = (key: string) => `${key}.zen.dq.spamhaus.net`;
-
 /**
  * The blocklists listing an address. A blocklist answers with an address in 127.0.0.0/8 when it
- * lists it; Spamhaus's 127.255.255.x answers say the query was refused, which lists nothing.
+ * lists it; a 127.255.255.x answer says the query was refused, which lists nothing.
  */
 export async function blocklistsListing(
   dns: DnsResolver,
@@ -88,14 +85,3 @@ export async function blocklistsListing(
   );
   return listings.filter((listing): listing is string => listing !== null);
 }
-
-/** The blocklists asked: the settings' and, with a key, Spamhaus's. */
-export function blocklistsOf(settings: { blocklists: string[]; spamhausKey: string | null }) {
-  return settings.spamhausKey
-    ? [...settings.blocklists, spamhausZone(settings.spamhausKey)]
-    : settings.blocklists;
-}
-
-/** A blocklist's name as shown (a Spamhaus key never is). */
-export const blocklistName = (blocklist: string) =>
-  blocklist.endsWith('.zen.dq.spamhaus.net') ? 'Spamhaus ZEN' : blocklist;

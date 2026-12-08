@@ -38,9 +38,6 @@ export interface ServerSettings {
   maxEmailBytes: number;
   dailyRecipientLimit: number;
   blocklists: string[];
-  spamhausKey: string | null;
-  rspamdUrl: string | null;
-  clamdAddress: string | null;
   certificateSource: 'self-signed' | 'custom';
   certificate: ServerCertificate;
   updatedAt: Date | null;
@@ -103,9 +100,6 @@ export function createServerSettingsService({
       maxEmailBytes: row.maxEmailBytes,
       dailyRecipientLimit: row.dailyRecipientLimit,
       blocklists: row.blocklists,
-      spamhausKey: open(row.spamhausKey),
-      rspamdUrl: row.rspamdUrl,
-      clamdAddress: row.clamdAddress,
       certificateSource: row.certificateSource,
       certificate: { certificate: row.certificate, key: open(row.certificateKey) ?? '' },
       updatedAt: row.updatedAt,
@@ -127,9 +121,6 @@ export function createServerSettingsService({
       maxEmailBytes: settings.maxEmailBytes,
       dailyRecipientLimit: settings.dailyRecipientLimit,
       blocklists: settings.blocklists,
-      spamhausKey: seal(settings.spamhausKey),
-      rspamdUrl: settings.rspamdUrl,
-      clamdAddress: settings.clamdAddress,
       certificateSource: settings.certificateSource,
       certificate: settings.certificate.certificate,
       certificateKey: secrets.seal(settings.certificate.key),
@@ -174,9 +165,6 @@ export function createServerSettingsService({
             maxEmailBytes: DEFAULT_MAX_EMAIL_BYTES,
             dailyRecipientLimit: DEFAULT_DAILY_RECIPIENT_LIMIT,
             blocklists: DEFAULT_BLOCKLISTS,
-            spamhausKey: null,
-            rspamdUrl: null,
-            clamdAddress: null,
             certificateSource: 'self-signed',
             certificate: await selfSignedCertificate(defaultHostname ?? UNNAMED_HOST),
             updatedAt: null,
@@ -218,9 +206,6 @@ export function createServerSettingsService({
         listenError: listener.error,
         maxEmailBytes: settings.maxEmailBytes,
         dailyRecipientLimit: settings.dailyRecipientLimit,
-        spamhausKeyHint: hintOf(settings.spamhausKey),
-        rspamdUrl: settings.rspamdUrl,
-        clamdAddress: settings.clamdAddress,
         updatedAt: settings.updatedAt?.toISOString() ?? null,
       };
     },
@@ -264,9 +249,6 @@ export function createServerSettingsService({
         accountDomains: input.accountDomains ?? current.accountDomains,
         maxEmailBytes: input.maxEmailBytes ?? current.maxEmailBytes,
         dailyRecipientLimit: input.dailyRecipientLimit ?? current.dailyRecipientLimit,
-        spamhausKey: input.spamhausKey === undefined ? current.spamhausKey : input.spamhausKey,
-        rspamdUrl: input.rspamdUrl === undefined ? current.rspamdUrl : input.rspamdUrl,
-        clamdAddress: input.clamdAddress === undefined ? current.clamdAddress : input.clamdAddress,
         certificate,
         updatedAt: new Date(),
       };

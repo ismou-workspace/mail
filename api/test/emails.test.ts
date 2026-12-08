@@ -179,10 +179,8 @@ describe('hosted mailboxes, as a provider', () => {
     expect(dataOf(sent as ProviderEntity).bcc).toEqual([
       { address: 'secret@gmail.test', name: null },
     ]);
-    expect(test.services.outbound.list().items[0]?.recipients.map(({ state }) => state)).toEqual([
-      'delivered',
-      'delivered',
-    ]);
+    // Delivered: no longer listed.
+    expect(test.services.outbound.list().items).toEqual([]);
   });
 
   it('bounce what a server refuses for good, and try again what it defers', async () => {

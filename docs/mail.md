@@ -12,26 +12,26 @@ A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive
 
 ## The list
 
-Each row shows its sender's letter (or, in sent and drafts, its first recipient's), who and the subject, and the time; an email with files names them under that line, each with its icon (three at most, then how many more). Unread, a dot of the primary colour stands before the sender, the sender and subject bold, the time semibold; read, the three in the body weight and the row's content quieter (75%), but for its tint and actions. One email is open at a time, in the reader beside the list; picking is apart: hovering a row's letter shows a check, a click picks it (a white check on the primary colour), and many can be picked for one action. Emails are dragged onto a folder of the sidebar (or a mailbox: its inbox) to move there, the trash trashing them; dragging an email not picked picks it alone first. Drafts and sent emails stay put, and an email moves only within its mailbox.
+Each row shows its sender's letter (or, in sent and drafts, its first recipient's), who and the subject, and the time; an email with files names them under that line, each with its icon (three at most, then how many more). Unread, a dot of the primary colour stands before the sender, the sender and subject bold, the time semibold; read, the three in the body weight and the row's content quieter (75%), but for its tint and actions. One email is open at a time, in the reader beside the list; picking is apart: hovering a row's letter shows a check, a click picks it (a white check on the primary colour), and many can be picked for one action. A right-click acts on the picked emails when the row is one of them, offering what applies to all of them; otherwise the row is picked alone first. In the trash, an email is restored or deleted for good, never trashed again, and the list's head offers to empty it. Emails are dragged onto a folder of the sidebar (or a mailbox: its inbox) to move there, the trash trashing them; dragging an email not picked picks it alone first. Drafts and sent emails stay put, and an email moves only within its mailbox.
 
 ## The reader
 
-The open email's panel heads with its subject on one line (cut short when long) and the button closing it, then the sender, the date and the recipients. Before its content, a row of icon buttons, each named by a tooltip: on the left what can be done with it (read or unread, flag, archive, move, download, trash), on the right reply, reply all and forward. Its content runs across the panel between separators; its files come after, past another separator.
+The open email's panel heads with its subject on one line (cut short when long) and the button closing it, then the sender, the date and the recipients. Before its content, a row of icon buttons, each named by a tooltip: on the left what can be done with it (read or unread, flag, archive, move, download, trash), on the right reply, reply all and forward. Its files come next, then its content, across the panel, between separators. Only this menu downloads the email (`.eml`): a row's does not.
 
 ## Sending
 
 The mailbox's `send` operation sends an email written at once; a draft is sent by its own `send` operation, maybe later (`at`). Hosted mailboxes queue it:
 
 - **Directly**, to each recipient domain's MX servers (at most 5, 2 addresses each), over STARTTLS when offered, signed with the domain's DKIM key; or **through a relay** (host, port, security, credentials), as the administrator chooses.
-- Failures are tried again after 5, 10, 20, 40 minutes... up to 8 hours between tries; after 4 hours the sender is told delivery is late, after 5 days it gives up and the sender gets a bounce. Administrators see the queue, retry or cancel an item.
+- Failures are tried again after 5, 10, 20, 40 minutes... up to 8 hours between tries; after 4 hours the sender is told delivery is late, after 5 days it gives up and the sender gets a bounce. Administrators see the queue (what is still tried, and the recipients not reached yet: a delivered one, or a finished item, no longer shows), retry or cancel an item.
 
 Linked mailboxes send through their own SMTP server, and keep a copy in their sent folder.
 
-The web client holds an email a few seconds before it leaves (**undo**, set in **Settings**).
+The web client shows an email as sent at once, with an **Undo** in the toast for 5 seconds; the email only leaves a second after that (the Undo goes then, should the toast still show).
 
 ## Receiving
 
-The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it). It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the email: a failing sender is flagged), and asks rspamd and ClamAV when they are set: rspamd's `reject` refuses an email, its other verdicts file it as spam; a virus refuses it. A filter that fails lets the email through: filtering never loses mail.
+The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it). It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the email: a failing sender is flagged), refuses senders on the blocklists, and files as spam what fails DMARC with `quarantine` or SPF without DKIM.
 
 ## Domains
 
@@ -60,13 +60,12 @@ The administration orders the rest from what every administrator looks at to wha
 3. **Sending**: straight to each recipient's server, or through a relay where port 25 is closed or reverse DNS can't be set.
 4. **Accounts and limits**: whether accounts set up their own domains, the recipients a mailbox sends to a day, the largest email.
 5. **Delivery queue**.
-6. **Advanced**: a Spamhaus DQS key, rspamd and ClamAV.
 
 Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 
-An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (across the panel, no border) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
+An email's HTML shows as its own page, over a sans-serif font by default (its own styles win), in a sandboxed frame (across the panel, no border) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
 
 ## Running it
 

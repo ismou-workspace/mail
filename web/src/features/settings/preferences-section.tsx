@@ -1,15 +1,9 @@
-import { MAIL_UNDO_SEND_SECONDS, type MailPreferences } from '@ismou-workspace/mail-contracts/api';
+import type { MailPreferences } from '@ismou-workspace/mail-contracts/api';
 import {
   Button,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
   ErrorAlert,
   FormField,
   Inline,
-  SelectButton,
-  SelectOptions,
-  SelectValue,
   SettingsSection,
   Stack,
   SwitchField,
@@ -76,41 +70,16 @@ function SenderLists({ preferences }: { preferences: MailPreferences }) {
   );
 }
 
-/** How the account reads and sends: the delay to take an email back, remote pictures, senders. */
+/** How the account reads: remote pictures, senders. */
 export function PreferencesSection() {
   const t = useMessages().settings.preferences;
   const id = useId();
   const { preferences, data } = usePreferences();
   const save = useSavePreferences();
-  const options = MAIL_UNDO_SEND_SECONDS.map((seconds) => ({
-    value: String(seconds),
-    label: seconds === 0 ? t.undoOff : t.undoSeconds(seconds),
-  }));
-  const current = options.find((option) => option.value === String(preferences.undoSendSeconds));
 
   return (
     <SettingsSection title={t.title} description={t.description}>
       <Stack gap="md">
-        <FormField label={t.undo} htmlFor={`${id}-undo`} hint={t.undoHint}>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <SelectButton id={`${id}-undo`} className="self-start">
-                {current && <SelectValue option={current} />}
-              </SelectButton>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start">
-              <SelectOptions
-                value={String(preferences.undoSendSeconds)}
-                options={options}
-                onValueChange={(value) =>
-                  save.mutate({
-                    undoSendSeconds: Number(value) as MailPreferences['undoSendSeconds'],
-                  })
-                }
-              />
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </FormField>
         <SwitchField
           id={`${id}-remote`}
           label={t.remote}

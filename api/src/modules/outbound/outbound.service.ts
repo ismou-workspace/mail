@@ -489,8 +489,14 @@ export function createOutboundService({
         .run();
     },
 
+    /** What is still tried, and to whom: a delivered recipient, or a finished item, is not. */
     list(): MailQueue {
-      const items = database.select().from(outboundQueue).orderBy(outboundQueue.createdAt).all();
+      const items = database
+        .select()
+        .from(outboundQueue)
+        .where(isNull(outboundQueue.finishedAt))
+        .orderBy(outboundQueue.createdAt)
+        .all();
       const recipients = items.length
         ? database
             .select()
@@ -509,13 +515,9 @@ export function createOutboundService({
           mailboxId: item.mailboxId,
           from: item.envelopeFrom,
           subject: item.subject,
-          recipients: recipients
-            .filter((entry) => entry.queueId === item.id)
-            .map((entry) => ({
-              address: entry.address,
-              state: entry.state,
-              lastError: entry.lastError,
-            })),
+          recipients: recipients.flatMap(({ queueId, address, state, lastError }) =>
+            queueId === item.id && state !== 'delivered' ? [{ address, state, lastError }] : [],
+          ),
           attempts: item.attempts,
           nextAttemptAt: item.nextAttemptAt?.toISOString() ?? null,
           createdAt: item.createdAt.toISOString(),

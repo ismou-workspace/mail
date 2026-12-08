@@ -9,14 +9,7 @@ import {
   normalizeName,
   orNone,
 } from '../dns/dns-resolver';
-import {
-  blocklistName,
-  blocklistsListing,
-  blocklistsOf,
-  checkReverseDns,
-  reverseName,
-  sendingAddresses,
-} from '../dns/mail-dns';
+import { blocklistsListing, checkReverseDns, reverseName, sendingAddresses } from '../dns/mail-dns';
 import type { ServerSettings } from '../settings/server-settings.service';
 
 /** What a domain's checks need of it. */
@@ -292,14 +285,14 @@ async function checkBlocklists(
     value: '',
     priority: null,
   };
-  const blocklists = blocklistsOf(settings);
+  const blocklists = settings.blocklists;
   if (settings.outbound === 'relay' || addresses.ipv4.length === 0 || blocklists.length === 0) {
     return record(draft, 'skipped', [], null);
   }
   const listed: string[] = [];
   for (const address of addresses.ipv4) {
     for (const blocklist of await blocklistsListing(dns, address, blocklists)) {
-      listed.push(`${address} on ${blocklistName(blocklist)}`);
+      listed.push(`${address} on ${blocklist}`);
     }
   }
   return listed.length === 0

@@ -177,8 +177,6 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
       hostname: HOSTNAME,
       relay: null,
       accountDomains: true,
-      rspamdUrl: null,
-      clamdAddress: null,
       ...change,
     });
   }

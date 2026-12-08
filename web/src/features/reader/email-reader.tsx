@@ -54,8 +54,8 @@ function unsubscribeHref(value: string | null): string | null {
 
 /**
  * One email, in the panel beside the list: its subject, who wrote it and to whom, what can be
- * done with it (its actions on the left, replying on the right), then, across the panel, its
- * content, and under it its files.
+ * done with it (its actions on the left, replying on the right), then its files, then, across
+ * the panel, its content.
  */
 export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
   const t = useMessages();
@@ -225,7 +225,7 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
           <Inline gap="sm" justify="between" wrap>
             <EntityActionGroup
               label={t.list.actionsFor(subject)}
-              actions={actions.menuFor(entity)}
+              actions={actions.menuFor(entity, { download: true })}
             />
             {canSend && source && !data.draft && (
               <ButtonGroup aria-label={t.reader.respond}>
@@ -249,23 +249,8 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
           </Inline>
         </Stack>
         <Separator />
-        {body.isError && (
-          <div className="px-(--frame-gutter) py-5">
-            <ErrorAlert title={t.reader.bodyFailed} error={body.error} />
-          </div>
-        )}
-        {body.data ? (
-          <EmailFrame html={document} title={subject} />
-        ) : (
-          !body.isError && (
-            <div className="px-(--frame-gutter) py-5">
-              <RowListSkeleton label={t.reader.loading} rows={3} />
-            </div>
-          )
-        )}
         {files.length > 0 && (
           <>
-            <Separator />
             <Stack gap="sm" className="px-(--frame-gutter) py-5">
               <Caption>{t.reader.attachments(files.length)}</Caption>
               <Inline gap="sm" wrap>
@@ -280,7 +265,22 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
                 ))}
               </Inline>
             </Stack>
+            <Separator />
           </>
+        )}
+        {body.isError && (
+          <div className="px-(--frame-gutter) py-5">
+            <ErrorAlert title={t.reader.bodyFailed} error={body.error} />
+          </div>
+        )}
+        {body.data ? (
+          <EmailFrame html={document} title={subject} />
+        ) : (
+          !body.isError && (
+            <div className="px-(--frame-gutter) py-5">
+              <RowListSkeleton label={t.reader.loading} rows={3} />
+            </div>
+          )
         )}
         {unsubscribe && (
           <div className="px-(--frame-gutter) py-5">

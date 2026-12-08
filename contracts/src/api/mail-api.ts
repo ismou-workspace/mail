@@ -28,7 +28,7 @@ export const MAIL_API_PATHS = {
   hostedMailboxes: '/api/mail/hosted-mailboxes',
   /** PATCH (`MailHostedMailboxChange`) → `MailHostedMailbox`; DELETE → 204. Administrators. */
   hostedMailbox: '/api/mail/hosted-mailboxes/:mailboxId',
-  /** GET → `MailQueue`: what waits to be delivered, or failed. Administrators. */
+  /** GET → `MailQueue`: what waits to be delivered, and to whom. Administrators. */
   queue: '/api/mail/queue',
   /** POST → 204: tries again now. DELETE → 204: gives up (the sender gets a bounce). */
   queueItem: '/api/mail/queue/:itemId',
@@ -114,12 +114,6 @@ export const MailServerSettingsSchema = z.object({
   maxEmailBytes: z.number().int(),
   /** Recipients each mailbox may send to a day (a stolen account sends no flood). */
   dailyRecipientLimit: z.number().int(),
-  /** Spamhaus refuses public resolvers: a DQS key lets the blocklist checks ask it. */
-  spamhausKeyHint: SecretHintSchema,
-  /** An rspamd to score what arrives (its HTTP address), or none. */
-  rspamdUrl: z.string().nullable(),
-  /** A clamd to scan what arrives (`host:port`), or none. */
-  clamdAddress: z.string().nullable(),
   updatedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
@@ -142,17 +136,6 @@ export const MailServerSettingsInputSchema = z.object({
     .max(35 * 1024 * 1024)
     .optional(),
   dailyRecipientLimit: z.number().int().min(1).max(100_000).optional(),
-  /** `null` removes it. */
-  spamhausKey: z.string().max(200).nullable().optional(),
-  rspamdUrl: z
-    .url({ protocol: /^https?$/ })
-    .nullable()
-    .optional(),
-  clamdAddress: z
-    .string()
-    .regex(/^[^\s:]+:\d{1,5}$/, { message: 'host:port' })
-    .nullable()
-    .optional(),
 });
 
 export type MailServerSettingsInput = z.input<typeof MailServerSettingsInputSchema>;
@@ -338,7 +321,8 @@ export type MailHostedMailboxChange = z.input<typeof MailHostedMailboxChangeSche
 
 // Delivery queue ----------------------------------------------------------------------------------
 
-export const MAIL_RECIPIENT_STATES = ['pending', 'deferred', 'delivered', 'failed'] as const;
+/** A recipient still listed: one delivered to is not. */
+export const MAIL_RECIPIENT_STATES = ['pending', 'deferred', 'failed'] as const;
 
 export const MailQueueItemSchema = z.object({
   id: z.string(),
@@ -428,11 +412,7 @@ export type MailLinkTest = z.infer<typeof MailLinkTestSchema>;
 
 // Preferences -------------------------------------------------------------------------------------
 
-/** Seconds a sent email waits, undoable, before it goes. */
-export const MAIL_UNDO_SEND_SECONDS = [0, 5, 10, 20, 30] as const;
-
 export const MailPreferencesSchema = z.object({
-  undoSendSeconds: z.union(MAIL_UNDO_SEND_SECONDS.map((value) => z.literal(value))),
   /** `ask`: remote pictures show once asked; `always`: at once. */
   remoteImages: z.enum(['ask', 'always']),
   /** Senders whose remote pictures always show (addresses or `@domain`). */
@@ -448,7 +428,6 @@ export const MailPreferencesInputSchema = MailPreferencesSchema.partial();
 export type MailPreferencesInput = z.input<typeof MailPreferencesInputSchema>;
 
 export const DEFAULT_MAIL_PREFERENCES: MailPreferences = {
-  undoSendSeconds: 10,
   remoteImages: 'ask',
   imageSenders: [],
   blockedSenders: [],

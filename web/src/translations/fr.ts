@@ -43,6 +43,9 @@ export const fr: Translation<MailEmails> = {
       deleteTitle: (name) => `Supprimer le dossier ${name} ?`,
       deleteDescription: 'Ses e-mails vont dans la corbeille.',
       delete: 'Supprimer',
+      emptyTitle: 'Vider la corbeille ?',
+      emptyDescription: 'Tous ses e-mails sont supprimés définitivement.',
+      empty: 'Vider',
     },
   },
   list: {
@@ -64,6 +67,7 @@ export const fr: Translation<MailEmails> = {
     noResultsHint:
       'Essayez d’autres mots, ou des opérateurs comme from:, subject: ou has:attachment.',
     clearSearch: 'Effacer la recherche',
+    emptyTrash: 'Vider la corbeille',
     noMailbox: 'Aucune boîte mail',
     noMailboxHint:
       'Reliez une boîte mail que vous avez ailleurs, ou demandez une adresse sur vos domaines.',
@@ -83,6 +87,7 @@ export const fr: Translation<MailEmails> = {
     unflag: 'Ne plus suivre',
     archive: 'Archiver',
     toInbox: 'Déplacer dans la boîte de réception',
+    restore: 'Restaurer',
     notSpam: 'Pas un spam',
     spam: 'Signaler comme spam',
     moveTo: 'Déplacer vers',
@@ -93,11 +98,8 @@ export const fr: Translation<MailEmails> = {
     failed: 'La modification n’a pas pu être faite',
   },
   composer: {
-    newEmail: 'Nouveau e-mail',
-    sending: 'Envoi',
-    sendingIn: (seconds) => `Envoi dans ${seconds} s`,
+    newEmail: 'Rédiger',
     sent: 'E-mail envoyé',
-    scheduled: 'E-mail programmé',
     sendFailed: 'L’e-mail n’a pas pu être envoyé',
     undo: 'Annuler',
     noMailbox: 'Aucune boîte mail d’où envoyer',
@@ -255,12 +257,8 @@ export const fr: Translation<MailEmails> = {
       next: 'Suivant',
     },
     preferences: {
-      title: 'Lecture et envoi',
+      title: 'Lecture',
       description: 'Rien qu’à vous : les autres gardent les leurs.',
-      undo: 'Annulation de l’envoi',
-      undoHint: 'Combien de temps un e-mail attend, pendant que vous pouvez le reprendre.',
-      undoOff: 'Désactivée',
-      undoSeconds: (seconds) => `${seconds} secondes`,
       remote: 'Afficher tout de suite les images distantes',
       remoteHint:
         'Elles passent par le serveur mail : les expéditeurs ne voient jamais votre adresse, mais apprennent que vous avez lu leur e-mail.',
@@ -450,19 +448,6 @@ export const fr: Translation<MailEmails> = {
       dailyLimit: 'Destinataires par jour',
       dailyLimitHint: 'Pour chaque boîte : un compte volé n’envoie pas de déluge.',
     },
-    advanced: {
-      title: 'Avancé',
-      description:
-        'Filtrage du spam et des virus, pour les serveurs qui font tourner ces services à côté de l’application.',
-      spamhausKey: 'Clé DQS Spamhaus',
-      spamhausKeyHint:
-        'Spamhaus ne répond à aucun résolveur public : sa clé gratuite permet au serveur de l’interroger.',
-      rspamd: 'rspamd',
-      rspamdHint: 'Son adresse HTTP, pour noter ce qui arrive.',
-      clamd: 'ClamAV',
-      clamdHint: 'hôte:port d’un clamd, pour analyser ce qui arrive.',
-      secretKept: 'Laissé vide, l’actuelle est conservée.',
-    },
     hosted: {
       title: 'Boîtes mail hébergées',
       description: 'Les adresses sur les domaines de la plateforme, chacune donnée à un compte.',
@@ -513,7 +498,7 @@ export const fr: Translation<MailEmails> = {
       retry: 'Réessayer',
       cancel: 'Abandonner',
       failed: 'La modification n’a pas pu être faite',
-      states: { pending: 'En attente', deferred: 'Différé', delivered: 'Remis', failed: 'Refusé' },
+      states: { pending: 'En attente', deferred: 'Différé', failed: 'Refusé' },
     },
   },
 };

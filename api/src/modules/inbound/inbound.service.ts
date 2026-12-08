@@ -5,11 +5,10 @@ import type { Logger } from '@ismou-workspace/server-kit';
 import ipaddr from 'ipaddr.js';
 import { authenticate } from 'mailauth';
 import { type DnsResolver, mailauthResolver } from '../dns/dns-resolver';
-import { blocklistName, blocklistsListing, blocklistsOf } from '../dns/mail-dns';
+import { blocklistsListing } from '../dns/mail-dns';
 import { prependHeaders } from '../emails/raw-headers';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
 import type { ServerSettingsService } from '../settings/server-settings.service';
-import { clamdVirus, rspamdVerdict } from './content-filters';
 import { type DeliveryService, hasRoomFor } from './delivery.service';
 
 /** An SMTP refusal: its reply code and text. */
@@ -52,15 +51,14 @@ export interface InboundServiceOptions {
   delivery: DeliveryService;
   dns: DnsResolver;
   logger?: Logger;
-  fetch?: typeof globalThis.fetch;
   authenticate?: Authenticate;
   now?: () => Date;
 }
 
 /**
  * What the mail server does with what other servers send: refuses senders on blocklists,
- * addresses it doesn't have, and emails whose domain says to reject them (DMARC), viruses
- * and what the spam filter rejects; files the rest in the inbox, or the spam.
+ * addresses it doesn't have, and emails whose domain says to reject them (DMARC); files the
+ * rest in the inbox, or the spam.
  */
 export function createInboundService({
   settings,
@@ -68,7 +66,6 @@ export function createInboundService({
   delivery,
   dns,
   logger,
-  fetch,
   authenticate: authenticateEmail = authenticate,
   now = () => new Date(),
 }: InboundServiceOptions) {
@@ -78,11 +75,11 @@ export function createInboundService({
       if (isPrivate(ip)) return null;
       const address = ipaddr.process(ip);
       if (address.kind() !== 'ipv4') return null;
-      const listed = await blocklistsListing(dns, address.toString(), blocklistsOf(settings.get()));
+      const listed = await blocklistsListing(dns, address.toString(), settings.get().blocklists);
       if (listed.length === 0) return null;
       return {
         code: 554,
-        message: `5.7.1 ${ip} is listed on ${listed.map(blocklistName).join(', ')}.`,
+        message: `5.7.1 ${ip} is listed on ${listed.join(', ')}.`,
       };
     },
 
@@ -100,7 +97,6 @@ export function createInboundService({
 
     /** Checks, filters and files an email; a refusal otherwise. */
     async receive(email: IncomingEmail): Promise<Refusal | null> {
-      const current = settings.get();
       const hostname = settings.hostname();
       const result = await authenticateEmail(email.raw, {
         ip: email.ip,
@@ -124,29 +120,9 @@ export function createInboundService({
         dkim: dkimPasses ? 'pass' : resultOf(result.dkim.results[0]?.status.result),
         dmarc: resultOf(dmarcResult),
       };
-      if (current.clamdAddress) {
-        const virus = await clamdVirus(current.clamdAddress, email.raw);
-        if (virus) return { code: 554, message: `5.7.1 The email carries a virus (${virus}).` };
-      }
-      let spam =
+      const spam =
         (dmarcResult === 'fail' && dmarc?.policy === 'quarantine') ||
         (authentication.spf === 'fail' && !dkimPasses);
-      if (current.rspamdUrl) {
-        const verdict = await rspamdVerdict(
-          current.rspamdUrl,
-          email.raw,
-          {
-            ip: email.ip,
-            helo: email.helo,
-            from: email.envelopeFrom,
-            recipients: email.envelopeTo,
-            hostname,
-          },
-          fetch,
-        );
-        if (verdict === 'reject') return { code: 550, message: '5.7.1 The email looks like spam.' };
-        spam ||= verdict === 'spam';
-      }
       // Every copy needs room: a full mailbox refuses for itself (the others still get it).
       const room = email.recipients.filter((mailbox) => hasRoomFor(mailbox, email.raw.length));
       if (room.length === 0) return { code: 452, message: '4.2.2 The mailbox is full.' };

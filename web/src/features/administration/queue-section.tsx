@@ -16,7 +16,6 @@ import { useCancelQueueItem, useQueue, useRetryQueueItem } from './use-administr
 const stateVariant = {
   pending: 'subtle',
   deferred: 'warning',
-  delivered: 'success',
   failed: 'danger',
 } as const;
 

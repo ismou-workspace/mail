@@ -8,7 +8,7 @@ export interface EmailFrameProps {
 
 /**
  * The email's content, a page of its own in a frame: sandboxed (no script runs, no form sends),
- * styled by nothing of ours, its links opening new tabs. Across the panel, with no border: the
+ * styled by its sender over a few defaults of ours, its links opening new tabs. Across the panel, with no border: the
  * separators around it set it apart; as tall as what it shows, so the reader scrolls it with the
  * rest.
  */

@@ -4,10 +4,17 @@ import * as React from 'react';
 import { useMessages } from '../../translations';
 import { useRefreshMail } from '../emails/use-emails';
 import { type MailboxEntity, mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
-import { usePreferences } from '../settings/use-preferences';
 import { type ComposeState, emptyCompose } from './compose';
 import { ComposerDialog } from './composer-dialog';
 import { deliver } from './use-send';
+
+/** How long the "sent" toast stays, its Undo with it. */
+const UNDO_MS = 5000;
+/**
+ * When the email really goes: a second after the toast, for a late click. Its Undo goes then
+ * too, should the toast still show (hovered).
+ */
+const SEND_MS = 6000;
 
 interface ComposerApi {
   /** Opens the composer on a new email (from a mailbox), a reply, a forward or a draft. */
@@ -23,17 +30,16 @@ export function useComposer(): ComposerApi {
 }
 
 /**
- * The composer, over every page: one email at a time. Sending closes it and waits the
- * account's undo delay (a toast offers to take it back) before the email goes.
+ * The composer, over every page: one email at a time. Sending closes it and says the email is
+ * sent at once, with an Undo; the email only goes a few seconds later, when it can't be undone.
  */
 export function ComposerProvider({ children }: { children: React.ReactNode }) {
   const t = useMessages().composer;
   const mailboxes = useMailboxes();
-  const { preferences } = usePreferences();
   const refresh = useRefreshMail();
   const [state, setState] = React.useState<ComposeState | null>(null);
   const [sendError, setSendError] = React.useState<Error | null>(null);
-  // Sendings waiting for their undo delay: leaving the page would lose them.
+  // Sendings not gone yet: leaving the page would lose them.
   const pending = React.useRef(0);
 
   React.useEffect(() => {
@@ -51,35 +57,38 @@ export function ComposerProvider({ children }: { children: React.ReactNode }) {
 
   function send(sending: ComposeState, mailbox: MailboxEntity) {
     setState(null);
-    let undone = false;
-    const go = async () => {
-      if (undone) return;
-      const id = toast.loading(t.sending);
+    pending.current += 1;
+    let settled = false;
+    let shown = true;
+    const timer = window.setTimeout(async () => {
+      if (settled) return;
+      settled = true;
+      // No Undo once it goes: the toast, if still shown, only says it was sent (updating a closed
+      // one would show it again).
+      if (shown) toast.success(t.sent, { id, action: undefined, duration: 1000 });
       try {
-        const result = await deliver(sending, mailbox);
-        toast.success(result.state === 'scheduled' ? t.scheduled : t.sent, { id });
+        await deliver(sending, mailbox);
       } catch (error) {
-        toast.error(t.sendFailed, { id });
+        toast.error(t.sendFailed);
         setSendError(error instanceof Error ? error : new Error(String(error)));
         setState(sending);
       } finally {
         pending.current -= 1;
         await refresh();
       }
+    }, SEND_MS);
+    const hide = () => {
+      shown = false;
     };
-    pending.current += 1;
-    const seconds = preferences.undoSendSeconds;
-    if (seconds === 0) {
-      void go();
-      return;
-    }
-    const timer = window.setTimeout(go, seconds * 1000);
-    toast(t.sendingIn(seconds), {
-      duration: seconds * 1000,
+    const id = toast.success(t.sent, {
+      duration: UNDO_MS,
+      onAutoClose: hide,
+      onDismiss: hide,
       action: {
         label: t.undo,
         onClick: () => {
-          undone = true;
+          if (settled) return;
+          settled = true;
           window.clearTimeout(timer);
           pending.current -= 1;
           setSendError(null);

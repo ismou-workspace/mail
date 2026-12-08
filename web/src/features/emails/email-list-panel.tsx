@@ -43,11 +43,12 @@ import { useMailAssistant } from '../assistant/use-mail-assistant';
 import { draftCompose } from '../composer/compose';
 import { useComposer } from '../composer/composer-provider';
 import { displayName } from '../composer/recipients';
+import { EmptyTrashDialog } from '../mailboxes/folder-dialogs';
 import { useFolderName } from '../mailboxes/folders';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { EMAIL_DRAG_TYPE, useMailSelection } from './mail-selection';
-import { mailboxOfEmail, useEmailActions } from './use-email-actions';
-import { type EmailEntity, emailBodyQuery, useBulkChange, useEmailList } from './use-emails';
+import { type ManyChange, mailboxOfEmail, useEmailActions } from './use-email-actions';
+import { type EmailEntity, emailBodyQuery, useEmailList } from './use-emails';
 import { useMailDates } from './use-mail-dates';
 import { useMailLocation } from './use-mail-location';
 
@@ -82,6 +83,8 @@ interface EmailRowProps {
   mixed: boolean;
   now: Date;
   actions: ReturnType<typeof useEmailActions>;
+  /** The emails picked, among those listed. */
+  pickedEmails: readonly EmailEntity[];
   onOpenDraft: (email: EmailEntity) => void;
 }
 
@@ -89,9 +92,19 @@ interface EmailRowProps {
  * One email: its sender's letter, which picks it (apart from opening it, which the rest of the
  * row does), who wrote it and its subject, bold until read, then quieter, its files under them.
  * Dragged onto a folder of the sidebar, it moves there with the other picked ones; dragged while
- * not picked, it is picked alone first.
+ * not picked, it is picked alone first. Its menu acts the same way: on the picked emails when it
+ * is one of them, else it is picked alone first.
  */
-function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }: EmailRowProps) {
+function EmailRow({
+  email,
+  sentFolder,
+  open,
+  mixed,
+  now,
+  actions,
+  pickedEmails,
+  onOpenDraft,
+}: EmailRowProps) {
   const t = useMessages();
   const { account } = useAppSession();
   const location = useMailLocation();
@@ -105,6 +118,11 @@ function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }:
   const who = counterpart(email, sentFolder, t.list.to) || t.list.unknownSender;
   const dragged = picked ? selection.picked.size : 1;
   const files = data.attachments.filter((attachment) => !attachment.inline);
+  const trashLabel = context.draft
+    ? t.actions.deleteDraft
+    : context.trashed
+      ? t.actions.deleteForever
+      : t.actions.trash;
   const drag = useDragSource(
     {
       type: EMAIL_DRAG_TYPE,
@@ -162,7 +180,17 @@ function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }:
     </>
   );
   return (
-    <EntityMenu label={t.list.actionsFor(subject)} actions={actions.menuFor(email)}>
+    <EntityMenu
+      label={
+        picked && pickedEmails.length > 1
+          ? t.list.picked(pickedEmails.length)
+          : t.list.actionsFor(subject)
+      }
+      actions={picked ? actions.menuForItems(pickedEmails) : actions.menuFor(email)}
+      onOpen={() => {
+        if (!picked) selection.setPicked(new Set([key]));
+      }}
+    >
       <RowListItem selected={open} read={data.seen}>
         <RowLead>
           <LetterMark
@@ -196,12 +224,12 @@ function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }:
                 <ArchiveIcon />
               </Button>
             )}
-            {(!context.draft || context.deletable) && (
+            {(context.draft ? context.deletable : !context.trashed || context.forever) && (
               <Button
                 variant="ghost"
                 size="icon-sm"
-                aria-label={context.draft ? t.actions.deleteDraft : t.actions.trash}
-                title={context.draft ? t.actions.deleteDraft : t.actions.trash}
+                aria-label={trashLabel}
+                title={trashLabel}
                 onClick={() => actions.trash(email)}
               >
                 <TrashIcon />
@@ -235,7 +263,6 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
   const mailboxes = useMailboxes();
   const mailbox = mailboxOfKey(mailboxes.data?.entities, location.mailboxKey);
   const actions = useEmailActions();
-  const bulk = useBulkChange();
   const folderName = useFolderName();
   const [now] = useState(() => new Date());
   const { picked, setPicked, setListed } = useMailSelection();
@@ -285,46 +312,16 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
     composer.compose(draftCompose(mailbox, email, body));
   }
 
-  /** One change to the picked emails, mailbox by mailbox. */
-  async function applyToPicked(action: 'read' | 'unread' | 'trash' | 'archive') {
-    const groups = new Map<string, EmailEntity[]>();
-    for (const email of pickedEmails) {
-      const key = email.data.mailboxId + email.providerId + email.ownerId;
-      groups.set(key, [...(groups.get(key) ?? []), email]);
-    }
+  /** One change to the picked emails, which are let go. */
+  function applyToPicked(change: ManyChange) {
     setPicked(new Set());
-    for (const group of groups.values()) {
-      const [first] = group;
-      if (!first) continue;
-      const owner = mailboxOfEmail(mailboxes.data?.entities, first);
-      if (!owner) continue;
-      // Drafts and what was sent stay where they are; a draft trashed is deleted.
-      const movable = group.filter((email) => !actions.contextOf(email).fixed);
-      const drafts = group.filter((email) => actions.contextOf(email).draft);
-      if (action === 'archive') {
-        const archive = actions.contextOf(first).roleOf('archive');
-        if (archive && movable.length > 0) {
-          await bulk.mutateAsync({
-            mailbox: owner,
-            emails: movable,
-            action: 'move',
-            folder: archive.id,
-          });
-        }
-      } else if (action === 'trash') {
-        const trashed = group.filter((email) => !drafts.includes(email));
-        if (trashed.length > 0) {
-          await bulk.mutateAsync({ mailbox: owner, emails: trashed, action: 'trash' });
-        }
-        const deletable = drafts.filter((email) => actions.contextOf(email).deletable);
-        if (deletable.length > 0) {
-          await bulk.mutateAsync({ mailbox: owner, emails: deletable, action: 'delete' });
-        }
-      } else {
-        await bulk.mutateAsync({ mailbox: owner, emails: group, action });
-      }
-    }
+    void actions.applyMany(pickedEmails, change);
   }
+  // In the trash, what is picked is deleted for good rather than trashed again.
+  const pickedTrashed =
+    pickedEmails.length > 0 && pickedEmails.every((email) => actions.contextOf(email).trashed);
+  const trash = mailbox && folder?.role === 'trash' ? { mailbox, folder } : undefined;
+  const [emptying, setEmptying] = useState(false);
 
   function renderBody() {
     if (list.isError) return <ErrorAlert title={t.list.loadFailed} error={list.error} />;
@@ -358,7 +355,7 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
     }
     return (
       <Stack gap="md">
-        <ErrorAlert title={t.actions.failed} error={actions.error ?? bulk.error} />
+        <ErrorAlert title={t.actions.failed} error={actions.error} />
         <RowList aria-label={title}>
           {emails.map((email) => (
             <EmailRow
@@ -374,6 +371,7 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
               mixed={!location.mailboxKey}
               now={now}
               actions={actions}
+              pickedEmails={pickedEmails}
               onOpenDraft={(draft) => void openDraft(draft)}
             />
           ))}
@@ -406,9 +404,22 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
                 <Button variant="outline" size="sm" onClick={() => location.setSearch('')}>
                   {t.list.clearSearch}
                 </Button>
+              ) : trash && emails.length > 0 && actions.canEmptyTrash(trash.mailbox) ? (
+                <Button variant="outline" size="sm" onClick={() => setEmptying(true)}>
+                  <TrashIcon />
+                  {t.list.emptyTrash}
+                </Button>
               ) : undefined
             }
           />
+          {trash && (
+            <EmptyTrashDialog
+              mailbox={trash.mailbox}
+              folder={trash.folder}
+              open={emptying}
+              onOpenChange={setEmptying}
+            />
+          )}
         </Stack>
       </div>
       {/* Its emails end past the assistant's composer, when one floats over the panels. */}
@@ -441,7 +452,7 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
         </Button>
         <Button variant="ghost" size="sm" onClick={() => applyToPicked('trash')}>
           <TrashIcon />
-          {t.actions.trash}
+          {pickedTrashed ? t.actions.deleteForever : t.actions.trash}
         </Button>
       </SelectionBar>
     </div>

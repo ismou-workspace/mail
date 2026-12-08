@@ -3,7 +3,7 @@ import { MAIL_API_PATHS, type MailQueue } from '@ismou-workspace/mail-contracts/
 import { Hono } from 'hono';
 import type { OutboundService } from './outbound.service';
 
-/** What waits to be delivered, or failed: administrators only. */
+/** What waits to be delivered: administrators only. */
 export function createQueueRoutes({
   outbound,
   requireAdministrator,
