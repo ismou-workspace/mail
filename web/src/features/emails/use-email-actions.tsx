@@ -126,8 +126,40 @@ export function useEmailActions() {
     if (mailbox) bulk.mutate({ mailbox, emails: [email], action: 'move', folder });
   };
 
+  /**
+   * Whether emails may be dropped in a folder: every one of them in its mailbox, writable, not
+   * fixed (a draft, what was sent) nor there already; never into drafts or sent.
+   */
+  const canMoveInto = (
+    mailbox: MailboxEntity,
+    folder: MailFolder,
+    emails: readonly EmailEntity[],
+  ) =>
+    emails.length > 0 &&
+    !(folder.role && FIXED_ROLES.includes(folder.role)) &&
+    emails.every((email) => {
+      const context = contextOf(email);
+      return (
+        context.writable &&
+        !context.fixed &&
+        context.mailbox !== undefined &&
+        entityKey(context.mailbox) === entityKey(mailbox) &&
+        !email.data.folders.includes(folder.id)
+      );
+    });
+
+  /** Emails dropped in a folder of their mailbox: the trash trashes them, others take them. */
+  const moveInto = (mailbox: MailboxEntity, folder: MailFolder, emails: readonly EmailEntity[]) =>
+    bulk.mutate(
+      folder.role === 'trash'
+        ? { mailbox, emails, action: 'trash' }
+        : { mailbox, emails, action: 'move', folder: folder.id },
+    );
+
   const actions = {
     contextOf,
+    canMoveInto,
+    moveInto,
     markSeen: (email: EmailEntity, seen: boolean) => update.mutate({ email, change: { seen } }),
     flag: (email: EmailEntity, flagged: boolean) => update.mutate({ email, change: { flagged } }),
     move,

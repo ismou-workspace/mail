@@ -10,6 +10,10 @@ Mail gives each account its mailboxes, read and written in one place: addresses 
 
 A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sender name (shown with its address on what it sends; the sidebar names mailboxes by their address) and its signature. Drafts and sent emails stay in their folder: nothing moves out of Drafts or Sent, nor into them, and a draft is deleted rather than trashed; a draft opens in the composer. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
 
+## The list
+
+Each row shows its sender's letter (or, in sent and drafts, its first recipient's), who and the subject, and the time. Unread, a dot of the primary colour stands before the sender, the sender and subject bold, the time semibold; read, the three in the body weight and the row's content quieter (75%), but for its tint and actions. One email is open at a time, in the reader beside the list; picking is apart: hovering a row's letter shows a check, a click picks it (a white check on the primary colour), and many can be picked for one action. Emails are dragged onto a folder of the sidebar (or a mailbox: its inbox) to move there, the trash trashing them; dragging an email not picked picks it alone first. Drafts and sent emails stay put, and an email moves only within its mailbox.
+
 ## Sending
 
 The mailbox's `send` operation sends an email written at once; a draft is sent by its own `send` operation, maybe later (`at`). Hosted mailboxes queue it:
@@ -58,7 +62,7 @@ Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 
-An email's HTML shows in a sandboxed frame without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
+An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (a light border, a discreet radius) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
 
 ## Running it
 

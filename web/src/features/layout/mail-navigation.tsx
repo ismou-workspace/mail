@@ -3,12 +3,12 @@ import { MAILBOX_OPERATIONS, type MailFolder } from '@ismou-workspace/mail-contr
 import {
   Button,
   EntityMenu,
-  type EntityMenuAction,
   EntityMenuButton,
   SidebarNav,
   SidebarNavItem,
   SidebarNavNote,
   SidebarNavSection,
+  useDropTarget,
 } from '@ismou-workspace/ui';
 import {
   EnvelopeSimpleIcon,
@@ -24,6 +24,8 @@ import { useState } from 'react';
 import { Link, useMatch } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
+import { useMailSelection } from '../emails/mail-selection';
+import { useEmailActions } from '../emails/use-email-actions';
 import { useMailLocation } from '../emails/use-mail-location';
 import { DeleteFolderDialog, FolderDialog } from '../mailboxes/folder-dialogs';
 import { folderCount, folderIcon, sortFolders, useFolderName } from '../mailboxes/folders';
@@ -37,46 +39,130 @@ import {
 
 type FolderAction = { kind: 'create' } | { kind: 'rename' | 'delete'; folder: MailFolder };
 
+type EmailActions = ReturnType<typeof useEmailActions>;
+
+/**
+ * Makes a sidebar entry take the emails dragged onto it into a folder of a mailbox: those of that
+ * mailbox which may move there (`canMoveInto`); then nothing stays picked.
+ */
+function useFolderDrop(
+  id: string,
+  label: string,
+  mailbox: MailboxEntity,
+  folder: MailFolder | undefined,
+  actions: EmailActions,
+) {
+  const selection = useMailSelection();
+  return useDropTarget({
+    id,
+    label,
+    accepts: (item) =>
+      folder !== undefined && actions.canMoveInto(mailbox, folder, selection.emailsOf(item)),
+    onDrop: (item) => {
+      if (!folder) return;
+      actions.moveInto(mailbox, folder, selection.emailsOf(item));
+      selection.setPicked(new Set());
+    },
+  });
+}
+
+interface FolderNodeProps {
+  mailbox: MailboxEntity;
+  folder: MailFolder;
+  manage: boolean;
+  actions: EmailActions;
+  onAction: (action: FolderAction) => void;
+}
+
+/** A folder of a mailbox, its count; the emails dragged onto it move there. */
+function FolderNode({ mailbox, folder, manage, actions, onAction }: FolderNodeProps) {
+  const t = useMessages();
+  const location = useMailLocation();
+  const folderName = useFolderName();
+  const name = folderName(folder);
+  const drop = useFolderDrop(
+    `mail-folder:${entityKey(mailbox)}:${folder.id}`,
+    name,
+    mailbox,
+    folder,
+    actions,
+  );
+  const current = !location.search && location.mailboxKey === entityKey(mailbox);
+  const count = folderCount(folder);
+  const custom = manage && !folder.role;
+  const item = (
+    <SidebarNavItem
+      ref={drop.ref}
+      dropState={drop.state}
+      asChild
+      level={1}
+      icon={folderIcon(folder)}
+      active={current && (location.folder === folder.id || location.folder === folder.role)}
+      badge={count}
+      badgeLabel={count === undefined ? undefined : t.navigation.count(count)}
+      action={custom ? <EntityMenuButton size="icon-xs" /> : undefined}
+    >
+      <Link to={location.folderTo(mailbox, folder.role ?? folder.id)} title={folder.name}>
+        <span className="truncate">{name}</span>
+      </Link>
+    </SidebarNavItem>
+  );
+  if (!custom) return item;
+  return (
+    <EntityMenu
+      label={t.folders.actionsFor(folder.name)}
+      actions={[
+        {
+          id: 'rename',
+          label: t.folders.rename,
+          icon: <PencilSimpleIcon />,
+          onSelect: () => onAction({ kind: 'rename', folder }),
+        },
+        {
+          id: 'delete',
+          label: t.folders.delete,
+          icon: <TrashIcon />,
+          destructive: true,
+          onSelect: () => onAction({ kind: 'delete', folder }),
+        },
+      ]}
+    >
+      {item}
+    </EntityMenu>
+  );
+}
+
 interface MailboxNodeProps {
   mailbox: MailboxEntity;
   expanded: boolean;
   onExpandedChange: (expanded: boolean) => void;
   manage: boolean;
+  actions: EmailActions;
 }
 
-/** A mailbox, its unread count, and once expanded its folders. */
-function MailboxNode({ mailbox, expanded, onExpandedChange, manage }: MailboxNodeProps) {
+/**
+ * A mailbox, its unread count, and once expanded its folders. The emails dragged onto it go to
+ * its inbox.
+ */
+function MailboxNode({ mailbox, expanded, onExpandedChange, manage, actions }: MailboxNodeProps) {
   const t = useMessages();
   const { account } = useAppSession();
   const location = useMailLocation();
   const folders = useFolders(expanded ? mailbox : undefined);
-  const folderName = useFolderName();
   const [action, setAction] = useState<FolderAction>();
   const key = entityKey(mailbox);
+  const inbox = actions.folders.get(key)?.find((folder) => folder.role === 'inbox');
+  const drop = useFolderDrop(`mail-mailbox:${key}`, mailbox.data.address, mailbox, inbox, actions);
   const current = !location.search && location.mailboxKey === key;
   const shared = mailbox.ownerId !== account.id;
   const unread = mailbox.data.unread ?? undefined;
   const canManage = manage && mailbox.data.capabilities.manageFolders;
 
-  const folderActions = (folder: MailFolder): EntityMenuAction[] => [
-    {
-      id: 'rename',
-      label: t.folders.rename,
-      icon: <PencilSimpleIcon />,
-      onSelect: () => setAction({ kind: 'rename', folder }),
-    },
-    {
-      id: 'delete',
-      label: t.folders.delete,
-      icon: <TrashIcon />,
-      destructive: true,
-      onSelect: () => setAction({ kind: 'delete', folder }),
-    },
-  ];
-
   return (
     <>
       <SidebarNavItem
+        ref={drop.ref}
+        dropState={drop.state}
         asChild
         icon={shared ? <UsersIcon /> : <EnvelopeSimpleIcon />}
         active={current && location.folder === 'inbox' && !expanded}
@@ -114,36 +200,16 @@ function MailboxNode({ mailbox, expanded, onExpandedChange, manage }: MailboxNod
         </SidebarNavNote>
       )}
       {expanded &&
-        sortFolders(folders.data ?? []).map((folder) => {
-          const count = folderCount(folder);
-          const item = (
-            <SidebarNavItem
-              key={folder.id}
-              asChild
-              level={1}
-              icon={folderIcon(folder)}
-              active={current && (location.folder === folder.id || location.folder === folder.role)}
-              badge={count}
-              badgeLabel={count === undefined ? undefined : t.navigation.count(count)}
-              action={canManage && !folder.role ? <EntityMenuButton size="icon-xs" /> : undefined}
-            >
-              <Link to={location.folderTo(mailbox, folder.role ?? folder.id)} title={folder.name}>
-                <span className="truncate">{folderName(folder)}</span>
-              </Link>
-            </SidebarNavItem>
-          );
-          return canManage && !folder.role ? (
-            <EntityMenu
-              key={folder.id}
-              label={t.folders.actionsFor(folder.name)}
-              actions={folderActions(folder)}
-            >
-              {item}
-            </EntityMenu>
-          ) : (
-            item
-          );
-        })}
+        sortFolders(folders.data ?? []).map((folder) => (
+          <FolderNode
+            key={folder.id}
+            mailbox={mailbox}
+            folder={folder}
+            manage={canManage}
+            actions={actions}
+            onAction={setAction}
+          />
+        ))}
       {action?.kind === 'create' && (
         <FolderDialog
           mailbox={mailbox}
@@ -180,6 +246,7 @@ export function MailNavigation() {
   const { account } = useAppSession();
   const location = useMailLocation();
   const mailboxes = useMailboxes();
+  const actions = useEmailActions();
   const can = useMailboxAbility(mailboxes.data?.providers);
   const inSettings = useMatch({ path: MAIL_WEB_PATHS.settings, end: false }) !== null;
   const list = sortMailboxes(mailboxes.data?.entities ?? [], account.id);
@@ -217,6 +284,7 @@ export function MailNavigation() {
               setExpanded((current) => ({ ...current, [entityKey(mailbox)]: next }))
             }
             manage={can(mailbox, MAILBOX_OPERATIONS.createFolder)}
+            actions={actions}
           />
         ))}
         {mailboxes.isSuccess && list.length === 0 && (

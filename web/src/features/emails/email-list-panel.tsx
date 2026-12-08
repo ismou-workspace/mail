@@ -11,15 +11,17 @@ import {
   LetterMark,
   PageHeader,
   RowAction,
+  RowLead,
   RowList,
   RowListItem,
   RowListSkeleton,
   RowMeta,
-  RowSelect,
   RowTarget,
   SelectionBar,
   Stack,
   Text,
+  UnreadDot,
+  useDragSource,
 } from '@ismou-workspace/ui';
 import {
   ArchiveIcon,
@@ -32,7 +34,7 @@ import {
   TrayIcon,
 } from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
@@ -42,6 +44,7 @@ import { useComposer } from '../composer/composer-provider';
 import { displayName } from '../composer/recipients';
 import { useFolderName } from '../mailboxes/folders';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
+import { EMAIL_DRAG_TYPE, useMailSelection } from './mail-selection';
 import { mailboxOfEmail, useEmailActions } from './use-email-actions';
 import { type EmailEntity, emailBodyQuery, useBulkChange, useEmailList } from './use-emails';
 import { useMailDates } from './use-mail-dates';
@@ -65,23 +68,160 @@ function markOf(email: EmailEntity, sentFolder: boolean) {
   return displayName(sentFolder || email.data.draft ? email.data.to[0] : email.data.from);
 }
 
+interface EmailRowProps {
+  email: EmailEntity;
+  /** Listed in a sent or drafts folder: the row names whom it went to. */
+  sentFolder: boolean;
+  /** Open in the reader beside the list: one row at most. */
+  open: boolean;
+  /** Listed among several mailboxes' emails: the row names its mailbox when it is shared. */
+  mixed: boolean;
+  now: Date;
+  actions: ReturnType<typeof useEmailActions>;
+  onOpenDraft: (email: EmailEntity) => void;
+}
+
+/**
+ * One email: its sender's letter, which picks it (apart from opening it, which the rest of the
+ * row does), who wrote it and its subject, bold until read, then quieter. Dragged onto a folder
+ * of the sidebar, it moves there with the other picked ones; dragged while not picked, it is
+ * picked alone first.
+ */
+function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }: EmailRowProps) {
+  const t = useMessages();
+  const { account } = useAppSession();
+  const location = useMailLocation();
+  const dates = useMailDates();
+  const selection = useMailSelection();
+  const key = entityKey(email);
+  const context = actions.contextOf(email);
+  const { data } = email;
+  const picked = selection.picked.has(key);
+  const subject = data.subject || t.list.noSubject;
+  const who = counterpart(email, sentFolder, t.list.to) || t.list.unknownSender;
+  const dragged = picked ? selection.picked.size : 1;
+  const drag = useDragSource(
+    {
+      type: EMAIL_DRAG_TYPE,
+      id: key,
+      label: dragged > 1 ? t.list.dragged(dragged) : subject,
+    },
+    {
+      disabled: !context.writable || context.fixed,
+      onStart: () => {
+        if (!picked) selection.setPicked(new Set([key]));
+      },
+    },
+  );
+
+  const target = (
+    <>
+      <Identity
+        emphasis={data.seen ? 'plain' : 'strong'}
+        icon={!data.seen && <UnreadDot label={t.list.unread} />}
+        title={who}
+        badge={
+          <Inline gap="xs">
+            {data.draft && <Badge variant="danger">{t.list.draft}</Badge>}
+            {data.scheduledAt && <Badge variant="info">{t.list.scheduled}</Badge>}
+            {email.ownerId !== account.id && mixed && (
+              <Badge variant="subtle">{context.mailbox?.data.address}</Badge>
+            )}
+          </Inline>
+        }
+        description={subject}
+      />
+      <RowMeta strong={!data.seen}>
+        <Inline gap="xs">
+          {data.attachments.some((attachment) => !attachment.inline) && (
+            <PaperclipIcon aria-label={t.list.attachments} />
+          )}
+          {data.flagged && <StarIcon weight="fill" aria-label={t.list.flagged} />}
+          <time dateTime={data.date} title={dates.full(data.date)}>
+            {dates.short(data.date, now)}
+          </time>
+        </Inline>
+      </RowMeta>
+    </>
+  );
+  return (
+    <EntityMenu label={t.list.actionsFor(subject)} actions={actions.menuFor(email)}>
+      <RowListItem selected={open} read={data.seen}>
+        <RowLead>
+          <LetterMark
+            name={markOf(email, sentFolder)}
+            checked={picked}
+            label={t.list.pick(subject)}
+            onCheckedChange={
+              context.writable ? (checked) => selection.toggle(email, checked) : undefined
+            }
+          />
+        </RowLead>
+        {data.draft && context.mailbox ? (
+          <RowTarget ref={drag.ref} {...drag.props} onClick={() => onOpenDraft(email)}>
+            {target}
+          </RowTarget>
+        ) : (
+          <RowTarget ref={drag.ref} {...drag.props} asChild>
+            <Link to={location.emailTo(email)}>{target}</Link>
+          </RowTarget>
+        )}
+        {context.writable && (
+          <RowAction>
+            {context.roleOf('archive') && !context.inRole('archive') && !context.fixed && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={t.actions.archive}
+                title={t.actions.archive}
+                onClick={() => actions.archive(email)}
+              >
+                <ArchiveIcon />
+              </Button>
+            )}
+            {(!context.draft || context.deletable) && (
+              <Button
+                variant="ghost"
+                size="icon-sm"
+                aria-label={context.draft ? t.actions.deleteDraft : t.actions.trash}
+                title={context.draft ? t.actions.deleteDraft : t.actions.trash}
+                onClick={() => actions.trash(email)}
+              >
+                <TrashIcon />
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label={data.seen ? t.actions.markUnread : t.actions.markRead}
+              title={data.seen ? t.actions.markUnread : t.actions.markRead}
+              onClick={() => actions.markSeen(email, !data.seen)}
+            >
+              {data.seen ? <EnvelopeSimpleIcon /> : <EnvelopeOpenIcon />}
+            </Button>
+            <EntityMenuButton aria-label={t.list.actionsFor(subject)} />
+          </RowAction>
+        )}
+      </RowListItem>
+    </EntityMenu>
+  );
+}
+
 /**
  * The list column: the folder's (or the search's, made in the sidebar) title, then its emails,
- * newest first, more of them as people ask; rows picked together take one action. A draft opens
- * in the composer.
+ * newest first, more of them as people ask; rows picked together take one action, or are dragged
+ * onto a folder. A draft opens in the composer.
  */
 export function EmailListPanel({ compact }: EmailListPanelProps) {
   const t = useMessages();
   const location = useMailLocation();
-  const { account } = useAppSession();
   const mailboxes = useMailboxes();
   const mailbox = mailboxOfKey(mailboxes.data?.entities, location.mailboxKey);
   const actions = useEmailActions();
   const bulk = useBulkChange();
   const folderName = useFolderName();
-  const dates = useMailDates();
   const [now] = useState(() => new Date());
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
+  const { picked, setPicked, setListed } = useMailSelection();
   const composer = useComposer();
   const queryClient = useQueryClient();
 
@@ -110,13 +250,15 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
   useMailAssistant({ title, emails: list.data ? emails : undefined, folder: location.folder });
 
   const pickedEmails = emails.filter((email) => picked.has(entityKey(email)));
-  const toggle = (email: EmailEntity, checked: boolean) =>
-    setPicked((current) => {
-      const next = new Set(current);
-      if (checked) next.add(entityKey(email));
-      else next.delete(entityKey(email));
-      return next;
-    });
+  // What a drag onto a folder carries is found among the emails listed.
+  setListed(emails);
+  // Another folder, mailbox or search: what was picked is left behind.
+  const { mailboxKey, folder: folderKey, search } = location;
+  useEffect(() => {
+    if (mailboxKey !== undefined || folderKey !== undefined || search !== undefined) {
+      setPicked(new Set());
+    }
+  }, [mailboxKey, folderKey, search, setPicked]);
 
   /** A draft goes back to the composer, its body fetched first. */
   async function openDraft(email: EmailEntity) {
@@ -167,116 +309,6 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
     }
   }
 
-  function renderRow(email: EmailEntity) {
-    const key = entityKey(email);
-    const context = actions.contextOf(email);
-    const { data } = email;
-    const shared = email.ownerId !== account.id;
-    const subject = data.subject || t.list.noSubject;
-    const who = counterpart(email, sentFolder, t.list.to) || t.list.unknownSender;
-    const target = (
-      <>
-        <Identity
-          media={<LetterMark name={markOf(email, sentFolder)} />}
-          title={
-            <Text asChild strong={!data.seen}>
-              <span>{who}</span>
-            </Text>
-          }
-          badge={
-            <Inline gap="xs">
-              {data.draft && <Badge variant="danger">{t.list.draft}</Badge>}
-              {data.scheduledAt && <Badge variant="info">{t.list.scheduled}</Badge>}
-              {shared && !location.mailboxKey && (
-                <Badge variant="subtle">{context.mailbox?.data.address}</Badge>
-              )}
-            </Inline>
-          }
-          description={
-            <Text asChild strong={!data.seen}>
-              <span>{subject}</span>
-            </Text>
-          }
-        />
-        <RowMeta>
-          <Inline gap="xs">
-            {data.attachments.some((attachment) => !attachment.inline) && (
-              <PaperclipIcon aria-label={t.list.attachments} />
-            )}
-            {data.flagged && <StarIcon weight="fill" aria-label={t.list.flagged} />}
-            <time dateTime={data.date} title={dates.full(data.date)}>
-              {dates.short(data.date, now)}
-            </time>
-          </Inline>
-        </RowMeta>
-      </>
-    );
-    return (
-      <EntityMenu key={key} label={t.list.actionsFor(subject)} actions={actions.menuFor(email)}>
-        <RowListItem
-          selected={
-            location.open !== undefined &&
-            location.open.providerId === email.providerId &&
-            location.open.ownerId === email.ownerId &&
-            location.open.emailId === email.id
-          }
-        >
-          {context.writable && (
-            <RowSelect
-              label={t.list.pick(subject)}
-              checked={picked.has(key)}
-              onCheckedChange={(checked) => toggle(email, checked)}
-              selecting={picked.size > 0}
-            />
-          )}
-          {data.draft && context.mailbox ? (
-            <RowTarget onClick={() => void openDraft(email)}>{target}</RowTarget>
-          ) : (
-            <RowTarget asChild>
-              <Link to={location.emailTo(email)}>{target}</Link>
-            </RowTarget>
-          )}
-          {context.writable && (
-            <RowAction>
-              {context.roleOf('archive') && !context.inRole('archive') && !context.fixed && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={t.actions.archive}
-                  title={t.actions.archive}
-                  onClick={() => actions.archive(email)}
-                >
-                  <ArchiveIcon />
-                </Button>
-              )}
-              {(!context.draft || context.deletable) && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={context.draft ? t.actions.deleteDraft : t.actions.trash}
-                  title={context.draft ? t.actions.deleteDraft : t.actions.trash}
-                  onClick={() => actions.trash(email)}
-                >
-                  <TrashIcon />
-                </Button>
-              )}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={data.seen ? t.actions.markUnread : t.actions.markRead}
-                title={data.seen ? t.actions.markUnread : t.actions.markRead}
-                onClick={() => actions.markSeen(email, !data.seen)}
-              >
-                {data.seen ? <EnvelopeSimpleIcon /> : <EnvelopeOpenIcon />}
-              </Button>
-              <EntityMenuButton aria-label={t.list.actionsFor(subject)} />
-            </RowAction>
-          )}
-        </RowListItem>
-      </EntityMenu>
-    );
-  }
-
   function renderBody() {
     if (list.isError) return <ErrorAlert title={t.list.loadFailed} error={list.error} />;
     if (!list.data || waiting) return <RowListSkeleton label={t.list.loading} rows={8} />;
@@ -310,7 +342,25 @@ export function EmailListPanel({ compact }: EmailListPanelProps) {
     return (
       <Stack gap="md">
         <ErrorAlert title={t.actions.failed} error={actions.error ?? bulk.error} />
-        <RowList aria-label={title}>{emails.map(renderRow)}</RowList>
+        <RowList aria-label={title}>
+          {emails.map((email) => (
+            <EmailRow
+              key={entityKey(email)}
+              email={email}
+              sentFolder={sentFolder}
+              open={
+                location.open !== undefined &&
+                location.open.providerId === email.providerId &&
+                location.open.ownerId === email.ownerId &&
+                location.open.emailId === email.id
+              }
+              mixed={!location.mailboxKey}
+              now={now}
+              actions={actions}
+              onOpenDraft={(draft) => void openDraft(draft)}
+            />
+          ))}
+        </RowList>
         {list.hasNextPage && (
           <Button
             variant="outline"

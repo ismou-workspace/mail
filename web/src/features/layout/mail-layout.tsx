@@ -1,11 +1,33 @@
 import { AppAccountMenu, AssistantDock, useLauncherApps } from '@ismou-workspace/app-react';
-import { AppFrame, AppIcon } from '@ismou-workspace/ui';
+import { AppFrame, AppIcon, MainAction } from '@ismou-workspace/ui';
+import { PencilSimpleIcon } from '@phosphor-icons/react';
 import { Link, Outlet } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
-import { ComposerProvider } from '../composer/composer-provider';
+import { emptyCompose } from '../composer/compose';
+import { ComposerProvider, useComposer } from '../composer/composer-provider';
+import { MailSelectionProvider } from '../emails/mail-selection';
+import { useMailLocation } from '../emails/use-mail-location';
+import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { MailSearchPalette } from '../search/mail-search-palette';
 import { MailNavigation } from './mail-navigation';
+
+/** Writing a new email, on every page: from the mailbox listed, once there is one. */
+function ComposeAction() {
+  const t = useMessages();
+  const composer = useComposer();
+  const location = useMailLocation();
+  const mailboxes = useMailboxes();
+  if ((mailboxes.data?.entities.length ?? 0) === 0) return null;
+  const mailbox = mailboxOfKey(mailboxes.data?.entities, location.mailboxKey);
+  return (
+    <MainAction
+      label={t.composer.newEmail}
+      icon={<PencilSimpleIcon />}
+      onClick={() => composer.compose(emptyCompose(mailbox))}
+    />
+  );
+}
 
 export function MailLayout() {
   const t = useMessages();
@@ -13,19 +35,22 @@ export function MailLayout() {
 
   return (
     <ComposerProvider>
-      <AppFrame
-        appIcon={<AppIcon brand="mail" />}
-        appName={t.layout.appName}
-        apps={apps}
-        brandLink={<Link to={MAIL_WEB_PATHS.home} />}
-        navigation={<MailNavigation />}
-        search={<MailSearchPalette />}
-        account={<AppAccountMenu />}
-        assistant={<AssistantDock />}
-        layout="panels"
-      >
-        <Outlet />
-      </AppFrame>
+      <MailSelectionProvider>
+        <AppFrame
+          appIcon={<AppIcon brand="mail" />}
+          appName={t.layout.appName}
+          apps={apps}
+          brandLink={<Link to={MAIL_WEB_PATHS.home} />}
+          action={<ComposeAction />}
+          navigation={<MailNavigation />}
+          search={<MailSearchPalette />}
+          account={<AppAccountMenu />}
+          assistant={<AssistantDock />}
+          layout="panels"
+        >
+          <Outlet />
+        </AppFrame>
+      </MailSelectionProvider>
     </ComposerProvider>
   );
 }

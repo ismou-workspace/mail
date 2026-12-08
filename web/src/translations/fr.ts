@@ -72,6 +72,8 @@ export const fr: Translation<MailEmails> = {
     more: 'E-mails plus anciens',
     unavailable: (name) => `${name} ne répond pas : ses e-mails manquent.`,
     picked: (count) => plural(count, `${count} e-mail choisi`, `${count} e-mails choisis`),
+    unread: 'Non lu',
+    dragged: (count) => plural(count, `${count} e-mail`, `${count} e-mails`),
   },
   actions: {
     markRead: 'Marquer comme lu',

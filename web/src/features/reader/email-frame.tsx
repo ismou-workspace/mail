@@ -7,8 +7,9 @@ export interface EmailFrameProps {
 }
 
 /**
- * The email's content, in a frame of its own: sandboxed (no script runs, no form sends), its
- * links opening new tabs, as tall as what it shows so the reader scrolls it with the rest.
+ * The email's content, a page of its own in a frame: sandboxed (no script runs, no form sends),
+ * styled by nothing of ours, its links opening new tabs. A light border and a discreet radius set
+ * it apart from the panel; as tall as what it shows, so the reader scrolls it with the rest.
  */
 export function EmailFrame({ html, title }: EmailFrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
@@ -39,14 +40,16 @@ export function EmailFrame({ html, title }: EmailFrameProps) {
   }, []);
 
   return (
-    <iframe
-      ref={ref}
-      title={title}
-      srcDoc={html}
-      // Same origin, so its height can be read; never scripts: nothing in it runs.
-      sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
-      className="block w-full border-0"
-      style={{ height }}
-    />
+    <div className="overflow-hidden rounded-md border bg-white">
+      <iframe
+        ref={ref}
+        title={title}
+        srcDoc={html}
+        // Same origin, so its height can be read; never scripts: nothing in it runs.
+        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+        className="block w-full border-0"
+        style={{ height }}
+      />
+    </div>
   );
 }

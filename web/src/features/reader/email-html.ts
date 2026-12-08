@@ -20,7 +20,10 @@ export interface PreparedHtml {
 
 const REMOVED = 'script, iframe, frame, frameset, object, embed, applet, base, meta, link, form';
 
-/** The frame's own rules: what the sender's HTML may load, and how it reads by default. */
+/**
+ * The frame's own rules: what the sender's HTML may load, and where its links open. No style of
+ * ours: the email shows as its own page would, with the browser's defaults.
+ */
 function head(origin: string): string {
   const policy = [
     "default-src 'none'",
@@ -32,7 +35,6 @@ function head(origin: string): string {
     '<meta charset="utf-8">',
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
     '<base target="_blank">',
-    '<style>html,body{margin:0;padding:0}body{font:14px/1.5 system-ui,sans-serif;color:#1f2329;overflow-wrap:anywhere}img{max-width:100%;height:auto}pre{white-space:pre-wrap}blockquote{margin:0 0 0 .8ex;border-left:1px solid #ccc;padding-left:1ex}</style>',
   ].join('');
 }
 
@@ -84,11 +86,11 @@ export function prepareHtml(source: string, options: HtmlOptions): PreparedHtml 
   };
 }
 
-/** An email without HTML: its text, as written. */
+/** An email without HTML: its text, as written, wrapping in the frame's width. */
 export function textDocument(text: string, origin: string): string {
   const linked = escapeHtml(text).replace(
     /\bhttps?:\/\/[^\s<>"]+/g,
     (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`,
   );
-  return `<!doctype html><html><head>${head(origin)}</head><body><pre style="font:inherit">${linked}</pre></body></html>`;
+  return `<!doctype html><html><head>${head(origin)}</head><body><pre style="margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 system-ui,sans-serif">${linked}</pre></body></html>`;
 }

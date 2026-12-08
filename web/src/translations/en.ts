@@ -72,6 +72,8 @@ export const en = {
     more: 'Older emails',
     unavailable: (name: string) => `${name} does not answer: its emails are missing.`,
     picked: (count: number) => plural(count, '1 email picked', `${count} emails picked`),
+    unread: 'Unread',
+    dragged: (count: number) => plural(count, '1 email', `${count} emails`),
   },
   actions: {
     markRead: 'Mark as read',
