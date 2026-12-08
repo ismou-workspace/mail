@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import type { CoreActivityClient } from '@ismou-workspace/app-server';
-import type { MailQueue } from '@ismou-workspace/mail-contracts/api';
+import { MAIL_LIVE_TOPICS, type MailQueue } from '@ismou-workspace/mail-contracts/api';
 import type { Logger } from '@ismou-workspace/server-kit';
 import { and, eq, inArray, isNull, lt, lte, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import { getPolicy, validateMx } from 'mailauth/lib/mta-sts';
 import type { MailDatabase } from '../../database/mail-database';
+import type { MailChanges } from '../changes/mail-changes';
 import { type DnsResolver, mailauthResolver, normalizeName, orNone } from '../dns/dns-resolver';
 import type { DomainService } from '../domains/domain.service';
 import { domainOf } from '../mailboxes/mailbox.service';
@@ -48,6 +49,7 @@ export interface OutboundServiceOptions {
   /** Puts a notice (a bounce) into a hosted mailbox's inbox. */
   notify: (mailboxId: string, raw: Buffer) => Promise<void>;
   activity?: CoreActivityClient;
+  changes?: MailChanges;
   logger?: Logger;
   smtp?: SmtpSender;
   /** MTA-STS policies (tests answer without the network). */
@@ -74,6 +76,7 @@ export function createOutboundService({
   domains,
   notify,
   activity,
+  changes,
   logger,
   smtp = smtpSend,
   mtaStsPolicy,
@@ -83,6 +86,8 @@ export function createOutboundService({
   let running: Promise<void> | undefined;
 
   const storeKey = (id: string) => `q-${id}`;
+  /** The queue changed: the administration shows it. */
+  const queueChanged = () => changes?.shared(MAIL_LIVE_TOPICS.administration);
 
   function recipientsOf(queueId: string): RecipientRow[] {
     return database
@@ -394,6 +399,8 @@ export function createOutboundService({
         logger?.error({ err: error, queueId: item.id }, 'A delivery attempt failed');
       });
     }
+    // Attempted: delivered, deferred, failed or given up on.
+    if (due.length > 0) queueChanged();
   }
 
   return {
@@ -469,6 +476,7 @@ export function createOutboundService({
             .run();
         }
       });
+      queueChanged();
       this.kick();
       return id;
     },
@@ -549,6 +557,7 @@ export function createOutboundService({
       }
       const raw = await store.read(storeKey(id)).catch(() => undefined);
       await finish(item, raw);
+      queueChanged();
     },
 
     /** Waits for a run under way (tests, shutdown). */

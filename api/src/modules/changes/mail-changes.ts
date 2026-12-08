@@ -44,11 +44,14 @@ export function createMailChanges(changes: () => CoreChangesClient | undefined) 
       mailbox(row);
     },
 
-    /** Data of the app's own changed for these accounts (each once; none left out). */
-    topic(topic: MailLiveTopic, ...accountIds: (string | null | undefined)[]) {
-      for (const accountId of new Set(accountIds)) {
-        if (accountId) void changes()?.topic(accountId, topic);
-      }
+    /** Data of the app's own changed for one account (its preferences). */
+    topic(topic: MailLiveTopic, accountId: string) {
+      void changes()?.topic(accountId, topic);
+    },
+
+    /** Data of the app's own that every account shows changed (the domains, the administration). */
+    shared(topic: MailLiveTopic) {
+      void changes()?.topic(null, topic);
     },
   };
 }

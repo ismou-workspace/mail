@@ -54,12 +54,11 @@ export const useUpdateHostedMailbox = () =>
   );
 export const useDeleteHostedMailbox = () => useAdminChange(deleteHostedMailbox);
 
-/** What waits to be delivered: refreshed now and then while it is shown. */
+/** What waits to be delivered (fresh again as the queue changes). */
 export const useQueue = () =>
   useQuery({
     queryKey: administrationKeys.queue,
     queryFn: ({ signal }) => fetchQueue(signal),
-    refetchInterval: 30_000,
   });
 export const useRetryQueueItem = () => useAdminChange(retryQueueItem);
 export const useCancelQueueItem = () => useAdminChange(cancelQueueItem);

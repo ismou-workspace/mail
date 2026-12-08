@@ -65,10 +65,11 @@ export function createMailboxService({
     return row;
   }
 
-  /** A hosted mailbox came or went: its domain's owner sees its count. */
-  function domainCounted(row: MailboxRow) {
-    const domain = row.domainId ? domains().find(row.domainId) : undefined;
-    changes?.topic(MAIL_LIVE_TOPICS.domains, domain?.ownerId);
+  /** A hosted mailbox came, changed or went: the administration's list, its domain's count. */
+  function hostedChanged(row: MailboxRow, counted: boolean) {
+    if (row.source !== 'hosted') return;
+    changes?.shared(MAIL_LIVE_TOPICS.administration);
+    if (counted) changes?.shared(MAIL_LIVE_TOPICS.domains);
   }
 
   function hosted(): MailboxRow[] {
@@ -151,7 +152,7 @@ export function createMailboxService({
     onDeleted?.(row.id);
     if (report) {
       changes?.mailbox(row, 'deleted');
-      domainCounted(row);
+      hostedChanged(row, true);
     }
     void activity?.record({
       level: 'info',
@@ -223,7 +224,7 @@ export function createMailboxService({
         domains().update(domain.id, { postmasterMailboxId: row.id });
       }
       changes?.mailbox(row, 'created');
-      domainCounted(row);
+      hostedChanged(row, true);
       void activity?.record({
         level: 'info',
         action: 'mail:mailbox-created',
@@ -255,6 +256,7 @@ export function createMailboxService({
         .where(eq(mailboxes.id, id))
         .run();
       changes?.mailbox(row);
+      hostedChanged(row, false);
       return require(id);
     },
 
@@ -336,6 +338,7 @@ export function createMailboxService({
         .run();
       const row = require(id);
       changes?.mailbox(row);
+      hostedChanged(row, false);
       return row;
     },
 

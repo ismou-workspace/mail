@@ -80,7 +80,7 @@ export function createDomainRoutes({
           message: "Only the platform's domains open their addresses to everyone.",
         });
       }
-      return context.json(domains.update(row.id, change, actor.id) satisfies MailDomain);
+      return context.json(domains.update(row.id, change) satisfies MailDomain);
     })
     .delete(MAIL_API_PATHS.domain, readMail, (context) => {
       const actor = actorOf(context);

@@ -54,15 +54,16 @@ export const MAIL_PAGE_PATHS = {
 } as const;
 
 /**
- * The topics of the app's own data (live updates): its server reports one to the account whose
- * data changed, and the web client's query keys over that data start with it.
+ * The topics of the app's own data (live updates): its server reports one as that data changes
+ * (to the account it is, or to every account), and the web client's query keys over it start
+ * with it.
  */
 export const MAIL_LIVE_TOPICS = {
-  /** The account's preferences. */
+  /** The account's preferences: to that account. */
   preferences: 'preferences',
-  /** The account's own domains, and what it may do here (`MailCapabilities`). */
+  /** The domains, and what accounts may do here (`MailCapabilities`): to every account. */
   domains: 'domains',
-  /** The server's settings, the hosted mailboxes and the queue: to the administrator who acted. */
+  /** The server's settings, the hosted mailboxes and the queue: to every account. */
   administration: 'administration',
 } as const satisfies Record<string, LiveTopic>;
 

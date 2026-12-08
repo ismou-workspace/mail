@@ -131,9 +131,8 @@ export function createDomainService({
     );
   }
 
-  /** Domains changed for these accounts (owners, the actor): their lists and capabilities. */
-  const reportTo = (...accountIds: (string | null | undefined)[]) =>
-    reports?.topic(MAIL_LIVE_TOPICS.domains, ...accountIds);
+  /** The domains changed: every account's lists and capabilities. */
+  const reportDomains = () => reports?.shared(MAIL_LIVE_TOPICS.domains);
 
   /** The established domain of a name: verified, or verified once and failing since. */
   const establishedByName = (name: string) =>
@@ -184,7 +183,7 @@ export function createDomainService({
     // Another claim got there first: its key is the one published.
     if (row.status === 'pending' && establishedByName(row.name)) {
       database.delete(domains).where(eq(domains.id, row.id)).run();
-      reportTo(row.ownerId, actorId);
+      reportDomains();
       throw new HTTPException(409, { message: `${row.name} is already set up here.` });
     }
     if (passes) {
@@ -199,18 +198,25 @@ export function createDomainService({
     } else {
       changes = { ...changes, status: 'pending' };
     }
-    const otherClaims = and(eq(domains.name, row.name), ne(domains.id, row.id));
-    const dropped =
-      changes.status === 'verified' && row.status === 'pending'
-        ? database.select().from(domains).where(otherClaims).all()
-        : [];
     database.transaction(() => {
       database.update(domains).set(changes).where(eq(domains.id, row.id)).run();
       // Its own key published proves it holds the DNS: the other claims of the name go.
-      if (dropped.length > 0) database.delete(domains).where(otherClaims).run();
+      if (changes.status === 'verified' && row.status === 'pending') {
+        database
+          .delete(domains)
+          .where(and(eq(domains.name, row.name), ne(domains.id, row.id)))
+          .run();
+      }
     });
     const updated = require(row.id);
-    reportTo(row.ownerId, actorId, ...dropped.map((claim) => claim.ownerId));
+    // Told only of what shows: a page watching a domain checks it every few seconds.
+    if (
+      updated.status !== row.status ||
+      updated.dkimSelector !== row.dkimSelector ||
+      JSON.stringify(updated.records) !== JSON.stringify(row.records)
+    ) {
+      reportDomains();
+    }
     if (updated.status !== row.status) onStatusChanged?.(row.id);
     if (updated.status !== row.status && updated.status !== 'pending') {
       void activity?.record({
@@ -314,9 +320,8 @@ export function createDomainService({
       return view(await check(require(id), actorId));
     },
 
-    /** Changes a domain (`actorId`: who asked, told of it too). */
-    update(id: string, change: MailDomainChange, actorId?: string): MailDomain {
-      const row = require(id);
+    update(id: string, change: MailDomainChange): MailDomain {
+      require(id);
       if (change.postmasterMailboxId && !isMailboxOfDomain(change.postmasterMailboxId, id)) {
         throw new HTTPException(400, {
           message: "The postmaster's mailbox must be one of the domain's.",
@@ -332,7 +337,7 @@ export function createDomainService({
         })
         .where(eq(domains.id, id))
         .run();
-      reportTo(row.ownerId, actorId);
+      reportDomains();
       return view(require(id));
     },
 
@@ -342,7 +347,7 @@ export function createDomainService({
         throw new HTTPException(409, { message: 'Delete the mailboxes of the domain first.' });
       }
       database.delete(domains).where(eq(domains.id, id)).run();
-      reportTo(row.ownerId, actorId);
+      reportDomains();
       void activity?.record({
         level: 'info',
         action: 'mail:domain-removed',

@@ -48,9 +48,8 @@ export function createServerRoutes({
       async (context) => {
         await settings.update(context.req.valid('json'));
         // What accounts may do here changed with it (their capabilities, under `domains`).
-        const accountId = context.get('current').account.id;
-        changes.topic(MAIL_LIVE_TOPICS.administration, accountId);
-        changes.topic(MAIL_LIVE_TOPICS.domains, accountId);
+        changes.shared(MAIL_LIVE_TOPICS.administration);
+        changes.shared(MAIL_LIVE_TOPICS.domains);
         // The listener restarts on the change: let it settle before saying how it went.
         await new Promise((resolve) => setTimeout(resolve, 50));
         return context.json(settings.view(listener()) satisfies MailServerSettings);

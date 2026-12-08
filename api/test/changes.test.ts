@@ -46,7 +46,8 @@ const mailboxChange = (ownerId: string, mailboxId: string, change = 'updated'): 
   ancestors: [],
 });
 
-const topicChange = (accountId: string, topic: string): Change => ({
+/** A topic changed for an account, or for every account (`null`). */
+const topicChange = (accountId: string | null, topic: string): Change => ({
   kind: 'topic',
   accountId,
   topic,
@@ -215,7 +216,7 @@ describe('live updates: what the mail app reports', () => {
     expect(entities).toEqual([]);
   });
 
-  it('mailboxes made, changed and deleted outside the core: each reported', async () => {
+  it('hosted mailboxes made, changed and deleted: each, and the administration to all', async () => {
     const test = await createMailTest();
     await test.verifiedDomain();
     const admin = test.signIn(ADA, { administrator: true });
@@ -233,7 +234,9 @@ describe('live updates: what the mail app reports', () => {
     expect(made).toEqual(
       expect.arrayContaining([
         mailboxChange(GRACE, created.id, 'created'),
-        topicChange(ADA, MAIL_LIVE_TOPICS.administration),
+        topicChange(null, MAIL_LIVE_TOPICS.administration),
+        // The domain's count of mailboxes.
+        topicChange(null, MAIL_LIVE_TOPICS.domains),
       ]),
     );
     const path = MAIL_API_PATHS.hostedMailbox.replace(':mailboxId', created.id);
@@ -242,13 +245,13 @@ describe('live updates: what the mail app reports', () => {
     ).toEqual(
       expect.arrayContaining([
         mailboxChange(GRACE, created.id),
-        topicChange(ADA, MAIL_LIVE_TOPICS.administration),
+        topicChange(null, MAIL_LIVE_TOPICS.administration),
       ]),
     );
     expect(await reportedAfter(test, () => test.send(admin, 'DELETE', path))).toEqual(
       expect.arrayContaining([
         mailboxChange(GRACE, created.id, 'deleted'),
-        topicChange(ADA, MAIL_LIVE_TOPICS.administration),
+        topicChange(null, MAIL_LIVE_TOPICS.administration),
       ]),
     );
   });
@@ -262,7 +265,7 @@ describe('live updates: what the mail app reports', () => {
     expect(changes).toEqual([topicChange(GRACE, MAIL_LIVE_TOPICS.preferences)]);
   });
 
-  it('an account’s own domain: its topic, and its mailboxes as it stops checking', async () => {
+  it('a domain: its topic to every account, and its mailboxes as it stops checking', async () => {
     let now = new Date('2026-12-01T10:00:00Z');
     const test = await createMailTest({ now: () => now });
     await test.configureServer();
@@ -274,7 +277,7 @@ describe('live updates: what the mail app reports', () => {
       );
       domainId = created.id;
     });
-    expect(added).toEqual([topicChange(GRACE, MAIL_LIVE_TOPICS.domains)]);
+    expect(added).toEqual([topicChange(null, MAIL_LIVE_TOPICS.domains)]);
     test.publish(test.services.domains.get(domainId));
     await test.services.domains.check(domainId, null);
     const mailbox = test.services.mailboxes.createHosted(
@@ -287,8 +290,67 @@ describe('live updates: what the mail app reports', () => {
     const checked = await reportedAfter(test, () => test.services.domains.check(domainId, null));
     expect(checked).toEqual(
       expect.arrayContaining([
-        topicChange(GRACE, MAIL_LIVE_TOPICS.domains),
+        topicChange(null, MAIL_LIVE_TOPICS.domains),
         mailboxChange(GRACE, mailbox.id),
+      ]),
+    );
+    // Checked again, nothing new: a page watching it checks every few seconds.
+    expect(await reportedAfter(test, () => test.services.domains.check(domainId, null))).toEqual(
+      [],
+    );
+  });
+
+  it('the server’s settings: the administration and the capabilities, to every account', async () => {
+    const test = await createMailTest();
+    await test.configureServer();
+    const admin = test.signIn(ADA, { administrator: true });
+    const changes = await reportedAfter(test, () =>
+      test.send(admin, 'PUT', MAIL_API_PATHS.server, { accountDomains: false }),
+    );
+    expect(changes).toEqual([
+      topicChange(null, MAIL_LIVE_TOPICS.administration),
+      topicChange(null, MAIL_LIVE_TOPICS.domains),
+    ]);
+  });
+
+  it('the delivery queue: the administration, to every account, as it changes', async () => {
+    const { test, ada } = await twoMailboxes();
+    test.dns.setMx('gmail.test', 'mx.gmail.test');
+    test.dns.setA('mx.gmail.test', '198.51.100.5');
+    test.answers.set('198.51.100.5', ({ envelope }) => ({
+      accepted: [],
+      rejected: envelope.to.map((address) => ({
+        address,
+        response: '451 4.7.1 Try later',
+        permanent: false,
+      })),
+    }));
+    const draft = await writeDraft(test, ADA, ada.id, {
+      from: `ada@${DOMAIN}`,
+      to: [{ address: 'busy@gmail.test', name: null }],
+      subject: 'Hello',
+      html: '<p>Hi</p>',
+    });
+    // Queued, then tried: deferred.
+    const queued = await reportedAfter(test, async () => {
+      await sendDraft(test, ADA, draft.id);
+      await test.services.outbound.idle();
+    });
+    expect(queued).toEqual(
+      expect.arrayContaining([topicChange(null, MAIL_LIVE_TOPICS.administration)]),
+    );
+    const [item] = test.services.outbound.list().items;
+    await test.core.clearChanges();
+    // Tried again by hand.
+    await test.services.outbound.retry(item?.id ?? '');
+    expect(await test.core.changes()).toEqual([topicChange(null, MAIL_LIVE_TOPICS.administration)]);
+    await test.core.clearChanges();
+    // Given up on: the sender's bounce, and the queue.
+    await test.services.outbound.cancel(item?.id ?? '');
+    expect(await test.core.changes()).toEqual(
+      expect.arrayContaining([
+        topicChange(null, MAIL_LIVE_TOPICS.administration),
+        emailChange(ADA, ada.id, 'created', expect.any(String)),
       ]),
     );
   });
