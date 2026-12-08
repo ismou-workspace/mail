@@ -91,6 +91,17 @@ export function mailPlatformConfig(
  * its mailboxes and messages served to the core as a provider, and the rest of its API (the
  * server's settings, domains, hosted mailboxes, the queue, links, preferences, pictures).
  */
+/**
+ * The host of the app's own address, as the mail server's name: not a local one (`localhost`,
+ * an IP address, a name without a dot), which no other server could reach.
+ */
+export function mailHostOf(publicUrl: string | URL): string | null {
+  const host = new URL(publicUrl).hostname.toLowerCase();
+  if (!host.includes('.') || /^[\d.]+$/.test(host) || host.startsWith('[')) return null;
+  if (host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) return null;
+  return host;
+}
+
 export async function createMailApp(options: MailAppOptions) {
   const { database, config, secrets, logger, fetch, now } = options;
   const dns = options.dns ?? createSystemDnsResolver();
@@ -101,6 +112,7 @@ export async function createMailApp(options: MailAppOptions) {
     database,
     secrets,
     defaultSmtpPort: config.smtpPort,
+    defaultHostname: mailHostOf(config.publicUrl),
   });
   await settings.init();
   const messages = createMessageRepository(database, store);

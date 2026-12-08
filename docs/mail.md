@@ -23,11 +23,11 @@ The web client holds a message a few seconds before it leaves (**undo**, set in 
 
 ## Receiving
 
-The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it) until an administrator sets another port. It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the message: a failing sender is flagged), and asks rspamd and ClamAV when they are set: rspamd's `reject` refuses a message, its other verdicts file it as spam; a virus refuses it. A filter that fails lets the message through: filtering never loses mail.
+The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it). It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the message: a failing sender is flagged), and asks rspamd and ClamAV when they are set: rspamd's `reject` refuses a message, its other verdicts file it as spam; a virus refuses it. A filter that fails lets the message through: filtering never loses mail.
 
 ## Domains
 
-Every account sets up its own domains in **Settings** (unless administrators keep domains to themselves: **Accounts set up their own domains**, in the administration's **Server**), and administrators the platform's in **Settings › Administration**, where they see every domain. Setting one up asks only its name: the app makes everything else, and shows the records to publish, each with its name (short, within its zone, or full) and its value to copy, or all of them as a zone file to import. Its name servers tell where its DNS is managed (Cloudflare, OVHcloud, GoDaddy, Gandi...): the page links there. While the page is open, the records are checked every 30 seconds (every 10 minutes otherwise), a bar counting those found.
+Every account sets up its own domains in **Settings** (unless administrators keep domains to themselves: **Accounts set up their own domains**, in the administration's **Accounts and limits**), and administrators the platform's in **Settings › Administration**, where they see every domain. Setting one up asks only its name: the app makes everything else, and shows the records to publish in a table, as DNS hosts list them: type, name (short, within its zone, or full), value and priority to copy, what each is for and whether it is found; or all of them as a zone file to import. SPF, DKIM and DMARC are TXT records, even where a DNS host offers an SPF type. Its name servers tell where its DNS is managed (Cloudflare, OVHcloud, GoDaddy, Gandi...): the page links there. While the page is open, the records are checked every 30 seconds (every 10 minutes otherwise), a bar counting those found.
 
 Each domain is checked as Gmail requires of a sender:
 
@@ -43,7 +43,18 @@ A domain is verified once its required records check; only then are addresses cr
 
 ## Server
 
-The administration's **Server** sets the hostname the server greets with and its certificates name, the receiving port, direct sending or a relay, and rspamd and ClamAV. Its checks say what is ready: the hostname resolving, the reverse DNS of its addresses, the receiving port listening (port 25 of the host must lead to it), port 25 open outward (cloud providers often block it: use a relay then) or the relay taking the login, and the addresses on no blocklist.
+What needs no one is automatic: the server's name is the host of the app's own address (`PUBLIC_URL`; none when that one is local), its port is `MAIL_SMTP_PORT`, it sends over IPv4 (every server takes it; Gmail refuses IPv6 senders without reverse DNS), its certificate is its own and follows its name, and the blocklists it checks are the main ones.
+
+The administration orders the rest from what every administrator looks at to what only some set up:
+
+1. **Mail server**: its checks, run as the page opens (its name resolving straight to it, not through a proxy such as Cloudflare's, which carries no mail; the reverse DNS of its addresses; port 25 of the host leading to it; port 25 open outward or the relay taking the login; its addresses on no blocklist). Its name, and another one when the app's address can't receive mail (behind a proxy).
+2. **Domains** and **Hosted mailboxes**.
+3. **Sending**: straight to each recipient's server, or through a relay where port 25 is closed or reverse DNS can't be set.
+4. **Accounts and limits**: whether accounts set up their own domains, the recipients a mailbox sends to a day, the largest message.
+5. **Delivery queue**.
+6. **Advanced**: a Spamhaus DQS key, rspamd and ClamAV.
+
+Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 

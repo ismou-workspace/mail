@@ -19,7 +19,7 @@ import { useState } from 'react';
 import { useMessages } from '../../translations';
 import { useCapabilities } from '../settings/use-preferences';
 import { isServerRecord } from './dns-zone';
-import { DomainSetupSheet } from './domain-setup-sheet';
+import { DomainSetupDialog } from './domain-setup-dialog';
 import { NewDomainDialog } from './new-domain-dialog';
 import { useDomains } from './use-domains';
 
@@ -127,7 +127,7 @@ export function DomainsSection({ scope }: DomainsSectionProps) {
         />
       )}
       {open && (
-        <DomainSetupSheet
+        <DomainSetupDialog
           domain={open}
           canCreateAddress={open.ownerId === account.id}
           administrator={administrator}

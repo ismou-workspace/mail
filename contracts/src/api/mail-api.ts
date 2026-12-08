@@ -94,16 +94,19 @@ export const MailRelaySchema = z.object({
 });
 
 export const MailServerSettingsSchema = z.object({
-  /** The server's name: the domains' MX, its EHLO, its reverse DNS, its certificate. */
+  /**
+   * The server's name: the domains' MX, its EHLO, its reverse DNS, its certificate. By default
+   * the host of the app's own address (`hostnameDetected`); set when that one can't receive mail
+   * (behind a proxy).
+   */
   hostname: z.string().nullable(),
+  hostnameDetected: z.boolean(),
   /** `direct`: to each recipient's server (port 25 open, reverse DNS); `relay`: a smarthost. */
   outbound: z.enum(['direct', 'relay']),
   relay: MailRelaySchema.extend({ passwordHint: SecretHintSchema }).nullable(),
-  /** Sends over IPv4 only: IPv6 senders without reverse DNS are refused by Gmail. */
-  ipv4Only: z.boolean(),
   /** Every account may add domains of its own, and addresses on them. */
   accountDomains: z.boolean(),
-  /** The port the server receives mail on (the host maps port 25 to it). */
+  /** The port the server receives mail on, as deployed (`MAIL_SMTP_PORT`): port 25 leads to it. */
   smtpPort: z.number().int(),
   /** Whether it listens now, and why not. */
   listening: z.boolean(),
@@ -111,49 +114,43 @@ export const MailServerSettingsSchema = z.object({
   maxMessageBytes: z.number().int(),
   /** Recipients each mailbox may send to a day (a stolen account sends no flood). */
   dailyRecipientLimit: z.number().int(),
-  /** DNS blocklists asked about each sender (Spamhaus refuses public resolvers: a DQS key). */
-  blocklists: z.array(z.string()),
+  /** Spamhaus refuses public resolvers: a DQS key lets the blocklist checks ask it. */
   spamhausKeyHint: SecretHintSchema,
   /** An rspamd to score what arrives (its HTTP address), or none. */
   rspamdUrl: z.string().nullable(),
   /** A clamd to scan what arrives (`host:port`), or none. */
   clamdAddress: z.string().nullable(),
-  /** The certificate it offers with STARTTLS: one it made itself, or one set here. */
-  certificate: z.object({
-    source: z.enum(['self-signed', 'custom']),
-    subject: z.string(),
-    expiresAt: z.iso.datetime({ offset: true }),
-  }),
   updatedAt: z.iso.datetime({ offset: true }).nullable(),
 });
 
 export type MailServerSettings = z.infer<typeof MailServerSettingsSchema>;
 
+/** A change to the server's settings: what it leaves out stays as it is. */
 export const MailServerSettingsInputSchema = z.object({
-  hostname: HostnameSchema.nullable(),
-  outbound: z.enum(['direct', 'relay']),
+  /** `null`: the host of the app's own address. */
+  hostname: HostnameSchema.nullable().optional(),
+  outbound: z.enum(['direct', 'relay']).optional(),
   /** Its password kept when left out. */
-  relay: MailRelaySchema.extend({ password: z.string().max(1000).optional() }).nullable(),
-  ipv4Only: z.boolean(),
-  accountDomains: z.boolean(),
-  smtpPort: z.number().int().min(1).max(65_535),
+  relay: MailRelaySchema.extend({ password: z.string().max(1000).optional() })
+    .nullable()
+    .optional(),
+  accountDomains: z.boolean().optional(),
   maxMessageBytes: z
     .number()
     .int()
     .min(1024 * 1024)
-    .max(35 * 1024 * 1024),
-  dailyRecipientLimit: z.number().int().min(1).max(100_000),
-  blocklists: z.array(HostnameSchema).max(10),
-  /** Kept when left out; `null` removes it. */
+    .max(35 * 1024 * 1024)
+    .optional(),
+  dailyRecipientLimit: z.number().int().min(1).max(100_000).optional(),
+  /** `null` removes it. */
   spamhausKey: z.string().max(200).nullable().optional(),
-  rspamdUrl: z.url({ protocol: /^https?$/ }).nullable(),
+  rspamdUrl: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
   clamdAddress: z
     .string()
     .regex(/^[^\s:]+:\d{1,5}$/, { message: 'host:port' })
-    .nullable(),
-  /** A certificate and its key (PEM) to offer; `null` goes back to a self-signed one. */
-  certificate: z
-    .object({ certificate: z.string().min(1).max(100_000), key: z.string().min(1).max(100_000) })
     .nullable()
     .optional(),
 });

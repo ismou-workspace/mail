@@ -6,12 +6,7 @@ import type { SecretBox } from '@ismou-workspace/server-kit';
 import { eq } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { MailDatabase } from '../../database/mail-database';
-import {
-  certificateProblem,
-  describeCertificate,
-  type ServerCertificate,
-  selfSignedCertificate,
-} from './certificate';
+import { describeCertificate, type ServerCertificate, selfSignedCertificate } from './certificate';
 import { SERVER_SETTINGS_ID, serverSettings } from './server-settings.entity';
 
 const SECRET_HINT_LENGTH = 4;
@@ -25,7 +20,10 @@ export const DEFAULT_BLOCKLISTS = ['bl.spamcop.net'];
 
 /** The server's settings, its secrets opened. */
 export interface ServerSettings {
+  /** The name it goes by: the one set, or the host of the app's own address. */
   hostname: string | null;
+  /** An administrator set it (rather than the app's own address). */
+  hostnameSet: boolean;
   outbound: 'direct' | 'relay';
   relay: {
     host: string;
@@ -51,20 +49,24 @@ export interface ServerSettings {
 export interface ServerSettingsServiceOptions {
   database: MailDatabase;
   secrets: SecretBox;
-  /** The port mail is received on until an administrator sets one. */
+  /** The port mail is received on, as deployed. */
   defaultSmtpPort: number;
+  /** The host of the app's own address, its name until an administrator sets another. */
+  defaultHostname?: string | null;
 }
 
 const hintOf = (secret: string | null) => (secret ? secret.slice(-SECRET_HINT_LENGTH) : null);
 
 /**
- * The mail server's settings, set by administrators: its name, how it sends, what it checks of
- * what arrives, its certificate. Listeners (the SMTP server) learn of each change.
+ * The mail server's settings, set by administrators: how it sends, who sets up domains, its
+ * limits and filters, and its name when the app's own address can't receive mail. Its port and
+ * its certificate are its own. Listeners (the SMTP server) learn of each change.
  */
 export function createServerSettingsService({
   database,
   secrets,
   defaultSmtpPort,
+  defaultHostname = null,
 }: ServerSettingsServiceOptions) {
   const listeners = new Set<(settings: ServerSettings) => void>();
   let cached: ServerSettings | undefined;
@@ -80,7 +82,8 @@ export function createServerSettingsService({
       .get();
     if (!row) return undefined;
     return {
-      hostname: row.hostname,
+      hostname: row.hostname ?? defaultHostname,
+      hostnameSet: row.hostname !== null,
       outbound: row.outbound,
       relay:
         row.relayHost && row.relayPort && row.relaySecurity
@@ -92,9 +95,11 @@ export function createServerSettingsService({
               password: open(row.relayPassword),
             }
           : null,
-      ipv4Only: row.ipv4Only,
+      // IPv4 only: every mail server takes it, and Gmail refuses IPv6 senders without reverse DNS.
+      ipv4Only: true,
       accountDomains: row.accountDomains,
-      smtpPort: row.smtpPort,
+      // As deployed: the host maps port 25 to it.
+      smtpPort: defaultSmtpPort,
       maxMessageBytes: row.maxMessageBytes,
       dailyRecipientLimit: row.dailyRecipientLimit,
       blocklists: row.blocklists,
@@ -109,7 +114,7 @@ export function createServerSettingsService({
 
   function save(settings: ServerSettings) {
     const values = {
-      hostname: settings.hostname,
+      hostname: settings.hostnameSet ? settings.hostname : null,
       outbound: settings.outbound,
       relayHost: settings.relay?.host ?? null,
       relayPort: settings.relay?.port ?? null,
@@ -142,7 +147,12 @@ export function createServerSettingsService({
     /** Writes the first settings (a certificate of its own) when there are none yet. */
     async init(): Promise<ServerSettings> {
       const existing = load();
-      if (existing?.certificate.key) {
+      const name = existing?.hostname ?? UNNAMED_HOST;
+      // Its own certificate names it: made again when its name changed (the app's address).
+      const stale =
+        existing?.certificateSource === 'self-signed' &&
+        describeCertificate(existing.certificate.certificate).subject !== `CN=${name}`;
+      if (existing?.certificate.key && !stale) {
         cached = existing;
         return existing;
       }
@@ -151,10 +161,11 @@ export function createServerSettingsService({
         ? {
             ...existing,
             certificateSource: 'self-signed',
-            certificate: await selfSignedCertificate(existing.hostname ?? UNNAMED_HOST),
+            certificate: await selfSignedCertificate(name),
           }
         : {
-            hostname: null,
+            hostname: defaultHostname,
+            hostnameSet: false,
             outbound: 'direct',
             relay: null,
             ipv4Only: true,
@@ -167,7 +178,7 @@ export function createServerSettingsService({
             rspamdUrl: null,
             clamdAddress: null,
             certificateSource: 'self-signed',
-            certificate: await selfSignedCertificate(UNNAMED_HOST),
+            certificate: await selfSignedCertificate(defaultHostname ?? UNNAMED_HOST),
             updatedAt: null,
           };
       save(settings);
@@ -188,9 +199,9 @@ export function createServerSettingsService({
 
     view(listener: { listening: boolean; error: string | null }): MailServerSettings {
       const settings = this.get();
-      const certificate = describeCertificate(settings.certificate.certificate);
       return {
         hostname: settings.hostname,
+        hostnameDetected: !settings.hostnameSet,
         outbound: settings.outbound,
         relay: settings.relay
           ? {
@@ -201,70 +212,61 @@ export function createServerSettingsService({
               passwordHint: hintOf(settings.relay.password),
             }
           : null,
-        ipv4Only: settings.ipv4Only,
         accountDomains: settings.accountDomains,
         smtpPort: settings.smtpPort,
         listening: listener.listening,
         listenError: listener.error,
         maxMessageBytes: settings.maxMessageBytes,
         dailyRecipientLimit: settings.dailyRecipientLimit,
-        blocklists: settings.blocklists,
         spamhausKeyHint: hintOf(settings.spamhausKey),
         rspamdUrl: settings.rspamdUrl,
         clamdAddress: settings.clamdAddress,
-        certificate: {
-          source: settings.certificateSource,
-          subject: certificate.subject,
-          expiresAt: certificate.expiresAt.toISOString(),
-        },
         updatedAt: settings.updatedAt?.toISOString() ?? null,
       };
     },
 
-    async update(input: MailServerSettingsInput & { smtpPort: number }): Promise<ServerSettings> {
+    /** A change: what it leaves out stays as it is. */
+    async update(input: MailServerSettingsInput): Promise<ServerSettings> {
       const current = this.get();
-      if (input.outbound === 'relay' && !input.relay) {
+      const outbound = input.outbound ?? current.outbound;
+      const hostnameSet =
+        input.hostname === undefined ? current.hostnameSet : input.hostname !== null;
+      const hostname =
+        input.hostname === undefined ? current.hostname : (input.hostname ?? defaultHostname);
+      const relay =
+        input.relay === undefined
+          ? current.relay
+          : input.relay
+            ? {
+                host: input.relay.host,
+                port: input.relay.port,
+                security: input.relay.security,
+                username: input.relay.username,
+                password:
+                  input.relay.password ??
+                  (current.relay?.host === input.relay.host ? current.relay.password : null),
+              }
+            : null;
+      if (outbound === 'relay' && !relay) {
         throw new HTTPException(400, { message: 'Sending through a relay needs the relay.' });
       }
-      let certificateSource = current.certificateSource;
-      let certificate = current.certificate;
-      if (input.certificate) {
-        const problem = certificateProblem(input.certificate);
-        if (problem) throw new HTTPException(400, { message: problem });
-        certificateSource = 'custom';
-        certificate = input.certificate;
-      } else if (
-        input.certificate === null ||
-        (certificateSource === 'self-signed' && input.hostname !== current.hostname)
-      ) {
-        certificateSource = 'self-signed';
-        certificate = await selfSignedCertificate(input.hostname ?? UNNAMED_HOST);
-      }
-      const relay = input.relay
-        ? {
-            host: input.relay.host,
-            port: input.relay.port,
-            security: input.relay.security,
-            username: input.relay.username,
-            password:
-              input.relay.password ??
-              (current.relay?.host === input.relay.host ? current.relay.password : null),
-          }
-        : null;
+      // Its own certificate follows its name; one set by hand stays.
+      const certificate =
+        current.certificateSource === 'self-signed' && hostname !== current.hostname
+          ? await selfSignedCertificate(hostname ?? UNNAMED_HOST)
+          : current.certificate;
       const settings: ServerSettings = {
-        hostname: input.hostname,
-        outbound: input.outbound,
+        ...current,
+        hostname,
+        hostnameSet,
+        outbound,
         relay,
-        ipv4Only: input.ipv4Only,
-        accountDomains: input.accountDomains,
-        smtpPort: input.smtpPort,
-        maxMessageBytes: input.maxMessageBytes,
-        dailyRecipientLimit: input.dailyRecipientLimit,
-        blocklists: [...new Set(input.blocklists)],
+        accountDomains: input.accountDomains ?? current.accountDomains,
+        maxMessageBytes: input.maxMessageBytes ?? current.maxMessageBytes,
+        dailyRecipientLimit: input.dailyRecipientLimit ?? current.dailyRecipientLimit,
         spamhausKey: input.spamhausKey === undefined ? current.spamhausKey : input.spamhausKey,
-        rspamdUrl: input.rspamdUrl,
-        clamdAddress: input.clamdAddress,
-        certificateSource,
+        rspamdUrl: input.rspamdUrl === undefined ? current.rspamdUrl : input.rspamdUrl,
+        clamdAddress: input.clamdAddress === undefined ? current.clamdAddress : input.clamdAddress,
         certificate,
         updatedAt: new Date(),
       };

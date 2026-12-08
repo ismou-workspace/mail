@@ -172,17 +172,10 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
   async function configureServer(change: Record<string, unknown> = {}) {
     dns.setA(HOSTNAME, SERVER_IP);
     dns.setPtr(SERVER_IP, HOSTNAME);
-    const current = mail.services.settings.get();
     await mail.services.settings.update({
       hostname: HOSTNAME,
-      outbound: current.outbound,
       relay: null,
-      ipv4Only: true,
       accountDomains: true,
-      smtpPort: current.smtpPort,
-      maxMessageBytes: current.maxMessageBytes,
-      dailyRecipientLimit: current.dailyRecipientLimit,
-      blocklists: [],
       rspamdUrl: null,
       clamdAddress: null,
       ...change,

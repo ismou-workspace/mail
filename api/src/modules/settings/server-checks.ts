@@ -8,6 +8,7 @@ import {
   checkReverseDns,
   sendingAddresses,
 } from '../dns/mail-dns';
+import { proxyOf } from '../dns/proxies';
 import type { smtpCheck } from '../outbound/smtp-client';
 import type { ServerSettings } from './server-settings.service';
 
@@ -58,17 +59,26 @@ export async function checkServer(
   const senders = settings.ipv4Only ? addresses.ipv4 : [...addresses.ipv4, ...addresses.ipv6];
   const relay = settings.outbound === 'relay';
 
+  const proxy = addresses.ipv4.map(proxyOf).find((name) => name !== null) ?? null;
+  const own = settings.hostnameSet ? hostname : `${hostname} (the app's own address)`;
   if (!hostname) {
     checks.push({
       id: 'hostname',
       status: 'error',
-      message: 'Set a host name, such as mail.example.com.',
+      message:
+        "The app's address is a local one: give the server a name pointing at it, such as mail.example.com.",
+    });
+  } else if (proxy) {
+    checks.push({
+      id: 'hostname',
+      status: 'error',
+      message: `${own} goes through ${proxy}'s proxy, which carries no mail: add a DNS-only record (mail.example.com) pointing at this server, and give the server that name.`,
     });
   } else if (addresses.ipv4.length === 0 && addresses.ipv6.length === 0) {
     checks.push({
       id: 'hostname',
       status: 'error',
-      message: `${hostname} has no A record: point it at this server.`,
+      message: `${own} has no A record: point it at this server.`,
     });
   } else {
     checks.push({
@@ -76,7 +86,7 @@ export async function checkServer(
       status: addresses.ipv4.length > 0 ? 'ok' : 'warning',
       message:
         addresses.ipv4.length > 0
-          ? `${hostname} is ${[...addresses.ipv4, ...addresses.ipv6].join(', ')}.`
+          ? `${own} is ${[...addresses.ipv4, ...addresses.ipv6].join(', ')}.`
           : `${hostname} has an IPv6 address only: many servers send over IPv4.`,
     });
   }
