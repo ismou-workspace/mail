@@ -1,5 +1,6 @@
 import { entityKey, useAppSession } from '@ismou-workspace/app-react';
 import {
+  AttachmentChip,
   Badge,
   Button,
   EmptyState,
@@ -16,6 +17,7 @@ import {
   RowListItem,
   RowListSkeleton,
   RowMeta,
+  RowSubline,
   RowTarget,
   SelectionBar,
   Stack,
@@ -28,7 +30,6 @@ import {
   EnvelopeOpenIcon,
   EnvelopeSimpleIcon,
   MagnifyingGlassIcon,
-  PaperclipIcon,
   StarIcon,
   TrashIcon,
   TrayIcon,
@@ -68,6 +69,9 @@ function markOf(email: EmailEntity, sentFolder: boolean) {
   return displayName(sentFolder || email.data.draft ? email.data.to[0] : email.data.from);
 }
 
+/** The files a row names under its first line; past them, how many more. */
+const SHOWN_FILES = 3;
+
 interface EmailRowProps {
   email: EmailEntity;
   /** Listed in a sent or drafts folder: the row names whom it went to. */
@@ -83,9 +87,9 @@ interface EmailRowProps {
 
 /**
  * One email: its sender's letter, which picks it (apart from opening it, which the rest of the
- * row does), who wrote it and its subject, bold until read, then quieter. Dragged onto a folder
- * of the sidebar, it moves there with the other picked ones; dragged while not picked, it is
- * picked alone first.
+ * row does), who wrote it and its subject, bold until read, then quieter, its files under them.
+ * Dragged onto a folder of the sidebar, it moves there with the other picked ones; dragged while
+ * not picked, it is picked alone first.
  */
 function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }: EmailRowProps) {
   const t = useMessages();
@@ -100,6 +104,7 @@ function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }:
   const subject = data.subject || t.list.noSubject;
   const who = counterpart(email, sentFolder, t.list.to) || t.list.unknownSender;
   const dragged = picked ? selection.picked.size : 1;
+  const files = data.attachments.filter((attachment) => !attachment.inline);
   const drag = useDragSource(
     {
       type: EMAIL_DRAG_TYPE,
@@ -133,15 +138,27 @@ function EmailRow({ email, sentFolder, open, mixed, now, actions, onOpenDraft }:
       />
       <RowMeta strong={!data.seen}>
         <Inline gap="xs">
-          {data.attachments.some((attachment) => !attachment.inline) && (
-            <PaperclipIcon aria-label={t.list.attachments} />
-          )}
           {data.flagged && <StarIcon weight="fill" aria-label={t.list.flagged} />}
           <time dateTime={data.date} title={dates.full(data.date)}>
             {dates.short(data.date, now)}
           </time>
         </Inline>
       </RowMeta>
+      {files.length > 0 && (
+        <RowSubline aria-label={t.list.attachments}>
+          {files.slice(0, SHOWN_FILES).map((attachment) => (
+            <AttachmentChip
+              key={attachment.id}
+              size="sm"
+              name={attachment.name}
+              contentType={attachment.contentType}
+            />
+          ))}
+          {files.length > SHOWN_FILES && (
+            <Badge variant="subtle">{t.list.moreAttachments(files.length - SHOWN_FILES)}</Badge>
+          )}
+        </RowSubline>
+      )}
     </>
   );
   return (

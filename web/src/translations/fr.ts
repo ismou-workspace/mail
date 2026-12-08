@@ -74,6 +74,7 @@ export const fr: Translation<MailEmails> = {
     picked: (count) => plural(count, `${count} e-mail choisi`, `${count} e-mails choisis`),
     unread: 'Non lu',
     dragged: (count) => plural(count, `${count} e-mail`, `${count} e-mails`),
+    moreAttachments: (count) => `+${count}`,
   },
   actions: {
     markRead: 'Marquer comme lu',
@@ -156,13 +157,15 @@ export const fr: Translation<MailEmails> = {
     unverifiedHint: 'Son domaine ne le garantit pas : méfiez-vous de ses liens et fichiers.',
     remoteBlocked:
       'Les images distantes sont masquées : l’expéditeur ne sait pas que vous l’avez lu.',
-    showRemote: 'Les afficher',
+    showRemote: 'Afficher',
+    remoteOptions: 'Options des images',
     alwaysFrom: (sender) => `Toujours les afficher de ${sender}`,
     bodyFailed: 'L’e-mail n’a pas pu être affiché',
     attachments: (count) => plural(count, `${count} pièce jointe`, `${count} pièces jointes`),
     unsubscribe: 'Se désabonner de cette liste',
     reply: 'Répondre',
     replyAll: 'Répondre à tous',
+    respond: 'Répondre et transférer',
     forward: 'Transférer',
   },
   search: {

@@ -2,19 +2,23 @@ import { useEntityAbility, useEntityTypes } from '@ismou-workspace/app-react';
 import { MAILBOX_OPERATIONS, MAILBOX_TYPE_ID } from '@ismou-workspace/mail-contracts';
 import {
   Alert,
+  AlertAction,
   AlertDescription,
   AlertTitle,
   AttachmentChip,
   Button,
+  ButtonGroup,
   Caption,
   EmptyState,
-  EntityMenu,
-  EntityMenuButton,
+  EntityActionGroup,
   ErrorAlert,
+  IconButton,
   Identity,
   Inline,
-  PageHeader,
+  MenuButton,
+  PanelHeader,
   RowListSkeleton,
+  Separator,
   Stack,
   TextLink,
 } from '@ismou-workspace/ui';
@@ -23,6 +27,7 @@ import {
   ArrowBendUpLeftIcon,
   ArrowBendUpRightIcon,
   EnvelopeSimpleIcon,
+  ImageIcon,
   PencilSimpleIcon,
   WarningIcon,
   XIcon,
@@ -47,7 +52,11 @@ function unsubscribeHref(value: string | null): string | null {
   return value && /^(https:|mailto:)/i.test(value) ? value : null;
 }
 
-/** One email, in the panel beside the list: who wrote it, to whom, its content and its files. */
+/**
+ * One email, in the panel beside the list: its subject, who wrote it and to whom, what can be
+ * done with it (its actions on the left, replying on the right), then, across the panel, its
+ * content, and under it its files.
+ */
 export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
   const t = useMessages();
   const location = useMailLocation();
@@ -137,24 +146,11 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto pb-(--frame-clearance)">
-        <Stack gap="lg" className="px-(--frame-gutter) py-8">
-          <PageHeader
+        <Stack gap="lg" className="px-(--frame-gutter) pt-8 pb-5">
+          <PanelHeader
             title={subject}
             actions={
-              <EntityMenu label={t.list.actionsFor(subject)} actions={actions.menuFor(entity)}>
-                <Inline gap="xs">
-                  <EntityMenuButton aria-label={t.list.actionsFor(subject)} />
-                  <Button
-                    variant="ghost"
-                    size="icon-sm"
-                    aria-label={t.reader.close}
-                    title={t.reader.close}
-                    onClick={location.closeEmail}
-                  >
-                    <XIcon />
-                  </Button>
-                </Inline>
-              </EntityMenu>
+              <IconButton label={t.reader.close} icon={<XIcon />} onClick={location.closeEmail} />
             }
           />
           <Inline gap="md" justify="between">
@@ -166,11 +162,13 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
               <time dateTime={data.date}>{dates.full(data.date)}</time>
             </Caption>
           </Inline>
-          <Stack gap="xs">
-            {data.to.length > 0 && <Caption>{t.reader.to(formatRecipients(data.to))}</Caption>}
-            {data.cc.length > 0 && <Caption>{t.reader.cc(formatRecipients(data.cc))}</Caption>}
-            {data.bcc.length > 0 && <Caption>{t.reader.bcc(formatRecipients(data.bcc))}</Caption>}
-          </Stack>
+          {data.to.length + data.cc.length + data.bcc.length > 0 && (
+            <Stack gap="xs">
+              {data.to.length > 0 && <Caption>{t.reader.to(formatRecipients(data.to))}</Caption>}
+              {data.cc.length > 0 && <Caption>{t.reader.cc(formatRecipients(data.cc))}</Caption>}
+              {data.bcc.length > 0 && <Caption>{t.reader.bcc(formatRecipients(data.bcc))}</Caption>}
+            </Stack>
+          )}
           {data.draft && source && (
             <Alert variant="info">
               <PencilSimpleIcon />
@@ -179,7 +177,7 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
                   ? t.reader.scheduled(dates.full(data.scheduledAt))
                   : t.reader.draft}
               </AlertTitle>
-              <AlertDescription>
+              <AlertAction>
                 <Button
                   variant="outline"
                   size="sm"
@@ -187,7 +185,7 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
                 >
                   {t.reader.editDraft}
                 </Button>
-              </AlertDescription>
+              </AlertAction>
             </Alert>
           )}
           {unverified && (
@@ -198,38 +196,77 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
             </Alert>
           )}
           {prepared && prepared.blocked > 0 && !remoteAllowed && (
-            <Alert variant="info">
+            <Alert variant="muted">
+              <ImageIcon />
               <AlertTitle>{t.reader.remoteBlocked}</AlertTitle>
-              <AlertDescription>
-                <Inline gap="sm" wrap>
-                  <Button variant="outline" size="sm" onClick={() => setShowRemote(true)}>
-                    {t.reader.showRemote}
-                  </Button>
-                  {sender && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        savePreferences.mutate({
-                          imageSenders: [...preferences.imageSenders, sender.toLowerCase()],
-                        })
-                      }
-                    >
-                      {t.reader.alwaysFrom(sender)}
-                    </Button>
-                  )}
-                </Inline>
-              </AlertDescription>
+              <AlertAction>
+                <Button variant="outline" size="sm" onClick={() => setShowRemote(true)}>
+                  {t.reader.showRemote}
+                </Button>
+                {sender && (
+                  <MenuButton
+                    label={t.reader.remoteOptions}
+                    items={[
+                      {
+                        id: 'always',
+                        label: t.reader.alwaysFrom(sender),
+                        onSelect: () =>
+                          savePreferences.mutate({
+                            imageSenders: [...preferences.imageSenders, sender.toLowerCase()],
+                          }),
+                      },
+                    ]}
+                  />
+                )}
+              </AlertAction>
             </Alert>
           )}
-          <ErrorAlert title={t.reader.bodyFailed} error={body.error} />
-          {body.data ? (
-            <EmailFrame html={document} title={subject} />
-          ) : (
-            !body.isError && <RowListSkeleton label={t.reader.loading} rows={3} />
-          )}
-          {files.length > 0 && (
-            <Stack gap="sm">
+          <ErrorAlert title={t.actions.failed} error={actions.error} />
+          <Inline gap="sm" justify="between" wrap>
+            <EntityActionGroup
+              label={t.list.actionsFor(subject)}
+              actions={actions.menuFor(entity)}
+            />
+            {canSend && source && !data.draft && (
+              <ButtonGroup aria-label={t.reader.respond}>
+                <IconButton
+                  label={t.reader.reply}
+                  icon={<ArrowBendUpLeftIcon />}
+                  onClick={() => composer.compose(replyCompose(source, false))}
+                />
+                <IconButton
+                  label={t.reader.replyAll}
+                  icon={<ArrowBendDoubleUpLeftIcon />}
+                  onClick={() => composer.compose(replyCompose(source, true))}
+                />
+                <IconButton
+                  label={t.reader.forward}
+                  icon={<ArrowBendUpRightIcon />}
+                  onClick={() => composer.compose(forwardCompose(source))}
+                />
+              </ButtonGroup>
+            )}
+          </Inline>
+        </Stack>
+        <Separator />
+        {body.isError && (
+          <div className="px-(--frame-gutter) py-5">
+            <ErrorAlert title={t.reader.bodyFailed} error={body.error} />
+          </div>
+        )}
+        {body.data ? (
+          <EmailFrame html={document} title={subject} />
+        ) : (
+          !body.isError && (
+            <div className="px-(--frame-gutter) py-5">
+              <RowListSkeleton label={t.reader.loading} rows={3} />
+            </div>
+          )
+        )}
+        {files.length > 0 && (
+          <>
+            <Separator />
+            <Stack gap="sm" className="px-(--frame-gutter) py-5">
               <Caption>{t.reader.attachments(files.length)}</Caption>
               <Inline gap="sm" wrap>
                 {files.map((attachment) => (
@@ -243,38 +280,17 @@ export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
                 ))}
               </Inline>
             </Stack>
-          )}
-          {unsubscribe && (
+          </>
+        )}
+        {unsubscribe && (
+          <div className="px-(--frame-gutter) py-5">
             <Caption>
               <TextLink href={unsubscribe} external muted>
                 {t.reader.unsubscribe}
               </TextLink>
             </Caption>
-          )}
-          <ErrorAlert title={t.actions.failed} error={actions.error} />
-          {canSend && source && !data.draft && (
-            <Inline gap="sm" wrap>
-              <Button
-                variant="outline"
-                onClick={() => composer.compose(replyCompose(source, false))}
-              >
-                <ArrowBendUpLeftIcon />
-                {t.reader.reply}
-              </Button>
-              <Button
-                variant="outline"
-                onClick={() => composer.compose(replyCompose(source, true))}
-              >
-                <ArrowBendDoubleUpLeftIcon />
-                {t.reader.replyAll}
-              </Button>
-              <Button variant="outline" onClick={() => composer.compose(forwardCompose(source))}>
-                <ArrowBendUpRightIcon />
-                {t.reader.forward}
-              </Button>
-            </Inline>
-          )}
-        </Stack>
+          </div>
+        )}
       </div>
     </div>
   );

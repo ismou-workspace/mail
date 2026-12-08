@@ -12,7 +12,11 @@ A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive
 
 ## The list
 
-Each row shows its sender's letter (or, in sent and drafts, its first recipient's), who and the subject, and the time. Unread, a dot of the primary colour stands before the sender, the sender and subject bold, the time semibold; read, the three in the body weight and the row's content quieter (75%), but for its tint and actions. One email is open at a time, in the reader beside the list; picking is apart: hovering a row's letter shows a check, a click picks it (a white check on the primary colour), and many can be picked for one action. Emails are dragged onto a folder of the sidebar (or a mailbox: its inbox) to move there, the trash trashing them; dragging an email not picked picks it alone first. Drafts and sent emails stay put, and an email moves only within its mailbox.
+Each row shows its sender's letter (or, in sent and drafts, its first recipient's), who and the subject, and the time; an email with files names them under that line, each with its icon (three at most, then how many more). Unread, a dot of the primary colour stands before the sender, the sender and subject bold, the time semibold; read, the three in the body weight and the row's content quieter (75%), but for its tint and actions. One email is open at a time, in the reader beside the list; picking is apart: hovering a row's letter shows a check, a click picks it (a white check on the primary colour), and many can be picked for one action. Emails are dragged onto a folder of the sidebar (or a mailbox: its inbox) to move there, the trash trashing them; dragging an email not picked picks it alone first. Drafts and sent emails stay put, and an email moves only within its mailbox.
+
+## The reader
+
+The open email's panel heads with its subject on one line (cut short when long) and the button closing it, then the sender, the date and the recipients. Before its content, a row of icon buttons, each named by a tooltip: on the left what can be done with it (read or unread, flag, archive, move, download, trash), on the right reply, reply all and forward. Its content runs across the panel between separators; its files come after, past another separator.
 
 ## Sending
 
@@ -62,7 +66,7 @@ Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 
-An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (a light border, corners barely rounded) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
+An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (across the panel, no border) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
 
 ## Running it
 
