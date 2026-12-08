@@ -131,7 +131,7 @@ export function createMailboxProviders({
       return toEntity(reach(call, id));
     },
 
-    /** An address of the account's own, on a domain open to everyone. */
+    /** An address of the account's own, on a domain open to everyone or on one of its own. */
     async create(call, _parentId, input) {
       requireOwner(call);
       const { address, name } = parseOrRefuse(MailboxInputSchema, await input.json());
@@ -141,7 +141,8 @@ export function createMailboxProviders({
           message: `${domainOf(address)} is not a verified domain of this server.`,
         });
       }
-      if (domain.addressPolicy !== 'everyone') {
+      const own = domain.ownerId === call.ownerId;
+      if (!own && (domain.ownerId !== null || domain.addressPolicy !== 'everyone')) {
         throw new HTTPException(403, {
           message: 'Only administrators make addresses on this domain.',
         });
@@ -166,7 +167,11 @@ export function createMailboxProviders({
       const row = reach(call, id);
       if (row.source === 'hosted') {
         const domain = row.domainId ? domains.find(row.domainId) : undefined;
-        if (domain?.addressPolicy !== 'everyone') {
+        const deletable =
+          domain !== undefined &&
+          (domain.ownerId === call.ownerId ||
+            (domain.ownerId === null && domain.addressPolicy === 'everyone'));
+        if (!domain || !deletable) {
           throw new HTTPException(403, { message: 'Only administrators delete this mailbox.' });
         }
         if (domain.postmasterMailboxId === row.id)

@@ -203,6 +203,10 @@ export function createMailboxService({
         database.insert(mailboxes).values(row).run();
         messages.createFolders(row.id, DEFAULT_FOLDERS);
       });
+      // A domain's first mailbox answers for it (postmaster@, abuse@) until another is chosen.
+      if (!domain.postmasterMailboxId) {
+        domains().update(domain.id, { postmasterMailboxId: row.id });
+      }
       void activity?.record({
         level: 'info',
         action: 'mail:mailbox-created',

@@ -1,9 +1,5 @@
 import { entityKey, listEntities } from '@ismou-workspace/app-react';
-import {
-  MESSAGE_LIST_PARAMS,
-  MESSAGE_TYPE_ID,
-  MessageSchema,
-} from '@ismou-workspace/mail-contracts';
+import { EMAIL_LIST_PARAMS, EMAIL_TYPE_ID, EmailSchema } from '@ismou-workspace/mail-contracts';
 import { IconMark, SearchPalette, type SearchPaletteGroup } from '@ismou-workspace/ui';
 import { EnvelopeSimpleIcon } from '@phosphor-icons/react';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -33,12 +29,12 @@ export function MailSearchPalette() {
     queryKey: ['mail', 'palette', settled],
     queryFn: ({ signal }) =>
       listEntities(
-        MESSAGE_TYPE_ID,
-        MessageSchema,
+        EMAIL_TYPE_ID,
+        EmailSchema,
         {
           params: {
-            [MESSAGE_LIST_PARAMS.search]: settled,
-            [MESSAGE_LIST_PARAMS.limit]: String(RESULTS),
+            [EMAIL_LIST_PARAMS.search]: settled,
+            [EMAIL_LIST_PARAMS.limit]: String(RESULTS),
           },
         },
         signal,

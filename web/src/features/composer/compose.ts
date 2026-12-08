@@ -8,7 +8,7 @@ import {
   type MailDraftInput,
 } from '@ismou-workspace/mail-contracts';
 import type { MailboxEntity } from '../mailboxes/use-mailboxes';
-import type { MessageEntity } from '../messages/use-messages';
+import type { EmailEntity } from '../messages/use-messages';
 import { formatRecipients, parseRecipients, sameAddress } from './recipients';
 
 /** What the composer holds: a new message, a reply, a forward or a draft taken up again. */
@@ -35,7 +35,7 @@ export interface ComposeState {
   keep: MailAttachment[];
   files: File[];
   /** The draft it edits, once saved. */
-  draft: MessageEntity | null;
+  draft: EmailEntity | null;
 }
 
 /** The words of the composer that end up in the message (the language of who writes it). */
@@ -100,7 +100,7 @@ export function sendingAddresses(mailbox: MailboxEntity): string[] {
 }
 
 /** The address a message reached the mailbox at, to answer from it. */
-function answeringAddress(mailbox: MailboxEntity, message: MessageEntity): string {
+function answeringAddress(mailbox: MailboxEntity, message: EmailEntity): string {
   // The first address it was written to, before those it was copied to.
   const own = sendingAddresses(mailbox);
   const received = [...message.data.to, ...message.data.cc].find((recipient) =>
@@ -122,7 +122,7 @@ const quoteBlock = (intro: string, text: string) =>
 
 export interface AnswerSource {
   mailbox: MailboxEntity;
-  message: MessageEntity;
+  message: EmailEntity;
   body: MailBody | undefined;
   texts: QuoteTexts;
 }
@@ -185,7 +185,7 @@ export function forwardCompose({ mailbox, message, body, texts }: AnswerSource):
 /** A draft taken up again: its fields, its text (signature and quote included) and its files. */
 export function draftCompose(
   mailbox: MailboxEntity,
-  draft: MessageEntity,
+  draft: EmailEntity,
   body: MailBody | undefined,
 ): ComposeState {
   const { data } = draft;

@@ -35,6 +35,7 @@ export interface ServerSettings {
     password: string | null;
   } | null;
   ipv4Only: boolean;
+  accountDomains: boolean;
   smtpPort: number;
   maxMessageBytes: number;
   dailyRecipientLimit: number;
@@ -92,6 +93,7 @@ export function createServerSettingsService({
             }
           : null,
       ipv4Only: row.ipv4Only,
+      accountDomains: row.accountDomains,
       smtpPort: row.smtpPort,
       maxMessageBytes: row.maxMessageBytes,
       dailyRecipientLimit: row.dailyRecipientLimit,
@@ -115,6 +117,7 @@ export function createServerSettingsService({
       relayUsername: settings.relay?.username ?? null,
       relayPassword: seal(settings.relay?.password ?? null),
       ipv4Only: settings.ipv4Only,
+      accountDomains: settings.accountDomains,
       smtpPort: settings.smtpPort,
       maxMessageBytes: settings.maxMessageBytes,
       dailyRecipientLimit: settings.dailyRecipientLimit,
@@ -155,6 +158,7 @@ export function createServerSettingsService({
             outbound: 'direct',
             relay: null,
             ipv4Only: true,
+            accountDomains: true,
             smtpPort: defaultSmtpPort,
             maxMessageBytes: DEFAULT_MAX_MESSAGE_BYTES,
             dailyRecipientLimit: DEFAULT_DAILY_RECIPIENT_LIMIT,
@@ -198,6 +202,7 @@ export function createServerSettingsService({
             }
           : null,
         ipv4Only: settings.ipv4Only,
+        accountDomains: settings.accountDomains,
         smtpPort: settings.smtpPort,
         listening: listener.listening,
         listenError: listener.error,
@@ -251,6 +256,7 @@ export function createServerSettingsService({
         outbound: input.outbound,
         relay,
         ipv4Only: input.ipv4Only,
+        accountDomains: input.accountDomains,
         smtpPort: input.smtpPort,
         maxMessageBytes: input.maxMessageBytes,
         dailyRecipientLimit: input.dailyRecipientLimit,

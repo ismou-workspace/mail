@@ -1,9 +1,9 @@
-import { isFolderRole, type MailFolder, type Message } from '@ismou-workspace/mail-contracts';
+import { type Email, isFolderRole, type MailFolder } from '@ismou-workspace/mail-contracts';
 import { HTTPException } from 'hono/http-exception';
 import type { MailBackend, MessageView } from '../providers/mail-backend';
 import type { FolderRow, MessageRepository, MessageRow } from './message.repository';
 
-export function messageOfRow(row: MessageRow): Message {
+export function messageOfRow(row: MessageRow): Email {
   return {
     mailboxId: row.mailboxId,
     folders: [row.folderId],

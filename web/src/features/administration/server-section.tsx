@@ -76,6 +76,7 @@ function ServerForm({ settings }: { settings: MailServerSettings }) {
   const [relayUser, setRelayUser] = useState(settings.relay?.username ?? '');
   const [relayPassword, setRelayPassword] = useState('');
   const [ipv4Only, setIpv4Only] = useState(settings.ipv4Only);
+  const [accountDomains, setAccountDomains] = useState(settings.accountDomains);
   const [smtpPort, setSmtpPort] = useState(settings.smtpPort);
   const [maxMegabytes, setMaxMegabytes] = useState(Math.round(settings.maxMessageBytes / MB));
   const [dailyLimit, setDailyLimit] = useState(settings.dailyRecipientLimit);
@@ -102,6 +103,7 @@ function ServerForm({ settings }: { settings: MailServerSettings }) {
             }
           : null,
       ipv4Only,
+      accountDomains,
       smtpPort,
       maxMessageBytes: maxMegabytes * MB,
       dailyRecipientLimit: dailyLimit,
@@ -224,6 +226,13 @@ function ServerForm({ settings }: { settings: MailServerSettings }) {
           description={t.ipv4OnlyHint}
           checked={ipv4Only}
           onCheckedChange={setIpv4Only}
+        />
+        <SwitchField
+          id={`${id}-account-domains`}
+          label={t.accountDomains}
+          description={t.accountDomainsHint}
+          checked={accountDomains}
+          onCheckedChange={setAccountDomains}
         />
         <FormGrid>
           <FormField label={t.smtpPort} htmlFor={`${id}-port`} hint={t.smtpPortHint}>

@@ -1,6 +1,6 @@
 # Mail
 
-Mailboxes on your own domains, and every other one linked over IMAP or through Gmail; the `mail.mailbox` and `mail.message` entity types. An app of [Ismou](https://github.com/ismou-workspace/core): see [`docs/mail.md`](docs/mail.md), and the platform's documentation in [the SDK](https://github.com/ismou-workspace/sdk/tree/main/docs).
+Mailboxes on your own domains, and every other one linked over IMAP or through Gmail; the `mail.mailbox` and `mail.email` entity types. An app of [Ismou](https://github.com/ismou-workspace/core): see [`docs/mail.md`](docs/mail.md), and the platform's documentation in [the SDK](https://github.com/ismou-workspace/sdk/tree/main/docs).
 
 ## Install
 

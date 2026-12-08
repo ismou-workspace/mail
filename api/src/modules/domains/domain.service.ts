@@ -2,15 +2,18 @@ import { generateKeyPairSync, randomUUID } from 'node:crypto';
 import type { CoreActivityClient } from '@ismou-workspace/app-server';
 import {
   MAIL_DOMAIN_GRACE_HOURS,
+  MAIL_MAX_ACCOUNT_DOMAINS,
   type MailDomain,
   type MailDomainChange,
   type MailDomainCreation,
 } from '@ismou-workspace/mail-contracts/api';
 import type { Logger, SecretBox } from '@ismou-workspace/server-kit';
-import { eq } from 'drizzle-orm';
+import { and, eq, ne } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
+import { getDomain } from 'tldts';
 import type { MailDatabase } from '../../database/mail-database';
-import type { DnsResolver } from '../dns/dns-resolver';
+import { dnsHostOf } from '../dns/dns-hosts';
+import { type DnsResolver, orNone } from '../dns/dns-resolver';
 import type { ServerSettingsService } from '../settings/server-settings.service';
 import { domains } from './domain.entity';
 import { checkDomainRecords, requiredRecordsPass } from './domain-checks';
@@ -23,6 +26,15 @@ const PENDING_CHECK_MS = 10 * 60 * 1000;
 /** ...for this long; then as often as the others. */
 const PENDING_FAST_CHECKS_MS = 48 * HOUR_MS;
 const CHECK_MS = 6 * HOUR_MS;
+
+/** Who asks: an account, maybe administering the platform's apps. */
+export interface DomainActor {
+  id: string;
+  administrator: boolean;
+}
+
+/** The zone a domain's records go in: its registered domain (`example.co.uk`). */
+const zoneOf = (name: string) => getDomain(name) ?? name;
 
 /** A DKIM key pair: the private key in PEM, the public one as a record's `p=`. */
 function dkimKeyPair() {
@@ -82,9 +94,13 @@ export function createDomainService({
   }
 
   function view(row: DomainRow, counts = mailboxCounts()): MailDomain {
+    const zone = zoneOf(row.name);
     return {
       id: row.id,
       name: row.name,
+      ownerId: row.ownerId,
+      zone,
+      dnsHost: dnsHostOf(row.nameServers ?? [], zone),
       status: row.status,
       addressPolicy: row.addressPolicy,
       postmasterMailboxId: row.postmasterMailboxId,
@@ -107,7 +123,16 @@ export function createDomainService({
     );
   }
 
+  /** The established domain of a name: verified, or verified once and failing since. */
+  const establishedByName = (name: string) =>
+    database
+      .select()
+      .from(domains)
+      .where(and(eq(domains.name, name.toLowerCase()), ne(domains.status, 'pending')))
+      .get();
+
   async function check(row: DomainRow, actorId: string | null): Promise<DomainRow> {
+    const nameServers = await orNone(dns.ns(zoneOf(row.name))).catch(() => row.nameServers ?? []);
     const records = await checkDomainRecords(
       dns,
       {
@@ -122,7 +147,7 @@ export function createDomainService({
       settings.get(),
     );
     const at = now();
-    let changes: Partial<DomainRow> = { records, checkedAt: at };
+    let changes: Partial<DomainRow> = { records, nameServers, checkedAt: at };
     // A rotation ends once the new key is published: it signs from then on.
     const nextRecord = records.find(
       (entry) => entry.kind === 'dkim' && entry.name.startsWith(`${row.nextDkimSelector}.`),
@@ -142,6 +167,11 @@ export function createDomainService({
       };
     }
     const passes = requiredRecordsPass(changes.records ?? records);
+    // Another claim got there first: its key is the one published.
+    if (row.status === 'pending' && establishedByName(row.name)) {
+      database.delete(domains).where(eq(domains.id, row.id)).run();
+      throw new HTTPException(409, { message: `${row.name} is already set up here.` });
+    }
     if (passes) {
       changes = {
         ...changes,
@@ -154,7 +184,16 @@ export function createDomainService({
     } else {
       changes = { ...changes, status: 'pending' };
     }
-    database.update(domains).set(changes).where(eq(domains.id, row.id)).run();
+    database.transaction(() => {
+      database.update(domains).set(changes).where(eq(domains.id, row.id)).run();
+      // Its own key published proves it holds the DNS: the other claims of the name go.
+      if (changes.status === 'verified' && row.status === 'pending') {
+        database
+          .delete(domains)
+          .where(and(eq(domains.name, row.name), ne(domains.id, row.id)))
+          .run();
+      }
+    });
     const updated = require(row.id);
     if (updated.status !== row.status && updated.status !== 'pending') {
       void activity?.record({
@@ -167,37 +206,67 @@ export function createDomainService({
     return updated;
   }
 
+  /** A domain the actor may see and manage: its own, or any for administrators. */
+  function reachable(id: string, actor: DomainActor): DomainRow {
+    const row = require(id);
+    if (!actor.administrator && row.ownerId !== actor.id) {
+      throw new HTTPException(404, { message: 'No such domain.' });
+    }
+    return row;
+  }
+
   return {
-    list(): MailDomain[] {
+    /** Every domain (administrators), or the account's own. */
+    list(actor?: DomainActor): MailDomain[] {
       const counts = mailboxCounts();
       return database
         .select()
         .from(domains)
+        .where(actor && !actor.administrator ? eq(domains.ownerId, actor.id) : undefined)
         .orderBy(domains.name)
         .all()
         .map((row) => view(row, counts));
     },
 
-    get: (id: string) => view(require(id)),
+    get: (id: string, actor?: DomainActor) => view(actor ? reachable(id, actor) : require(id)),
+
+    reachable,
 
     find,
 
-    findByName(name: string): DomainRow | undefined {
-      return database.select().from(domains).where(eq(domains.name, name.toLowerCase())).get();
-    },
+    /** The domain set up for a name (a claim still pending isn't). */
+    findByName: establishedByName,
 
     /** The verified domains, for addresses to be made on. */
     verified(): DomainRow[] {
       return database.select().from(domains).where(eq(domains.status, 'verified')).all();
     },
 
+    /**
+     * A domain to set up: the platform's (`platform`), or `actorId`'s own. Its DKIM key is made
+     * now: published, it proves the DNS is the claimant's.
+     */
     async create(
       input: MailDomainCreation & { name: string },
       actorId: string,
     ): Promise<MailDomain> {
       const name = input.name.toLowerCase();
-      if (this.findByName(name)) {
-        throw new HTTPException(409, { message: 'This domain is already set up.' });
+      const ownerId = input.platform ? null : actorId;
+      if (establishedByName(name)) {
+        throw new HTTPException(409, { message: `${name} is already set up here.` });
+      }
+      const claims = database.select().from(domains).where(eq(domains.name, name)).all();
+      if (claims.some((claim) => claim.ownerId === ownerId)) {
+        throw new HTTPException(409, { message: `${name} is being set up already.` });
+      }
+      if (
+        ownerId !== null &&
+        database.select().from(domains).where(eq(domains.ownerId, ownerId)).all().length >=
+          MAIL_MAX_ACCOUNT_DOMAINS
+      ) {
+        throw new HTTPException(409, {
+          message: `An account has at most ${MAIL_MAX_ACCOUNT_DOMAINS} domains.`,
+        });
       }
       const key = dkimKeyPair();
       const at = now();
@@ -207,8 +276,10 @@ export function createDomainService({
         .values({
           id,
           name,
+          ownerId,
           status: 'pending',
-          addressPolicy: input.addressPolicy ?? 'administrators',
+          addressPolicy:
+            ownerId === null ? (input.addressPolicy ?? 'administrators') : 'administrators',
           postmasterMailboxId: null,
           dkimSelector: selectorFor(at, []),
           dkimPrivateKey: secrets.seal(key.privateKey),
@@ -221,7 +292,7 @@ export function createDomainService({
         level: 'info',
         action: 'mail:domain-added',
         accountId: actorId,
-        details: { domainId: id, domain: name },
+        details: { domainId: id, domain: name, ownerId },
       });
       return view(await check(require(id), actorId));
     },
@@ -260,8 +331,33 @@ export function createDomainService({
       });
     },
 
-    async check(id: string, actorId: string | null): Promise<MailDomain> {
-      return view(await check(require(id), actorId));
+    /** Its records checked now; within `minIntervalMs` of the last check, as they were. */
+    async check(id: string, actorId: string | null, minIntervalMs = 0): Promise<MailDomain> {
+      const row = require(id);
+      if (row.checkedAt && now().getTime() - row.checkedAt.getTime() < minIntervalMs) {
+        return view(row);
+      }
+      return view(await check(row, actorId));
+    },
+
+    /**
+     * An account goes: its domains with it, but those still holding others' mailboxes, which
+     * become the platform's.
+     */
+    deleteOwnedBy(ownerId: string): void {
+      const counts = mailboxCounts();
+      const owned = database.select().from(domains).where(eq(domains.ownerId, ownerId)).all();
+      for (const row of owned) {
+        if ((counts.get(row.id) ?? 0) > 0) {
+          database
+            .update(domains)
+            .set({ ownerId: null, addressPolicy: 'administrators' })
+            .where(eq(domains.id, row.id))
+            .run();
+        } else {
+          database.delete(domains).where(eq(domains.id, row.id)).run();
+        }
+      }
     },
 
     /** A new key to publish: the current one keeps signing until it is found. */
@@ -308,9 +404,12 @@ export function createDomainService({
       return privateKey ? { selector: row.dkimSelector, privateKey } : undefined;
     },
 
-    /** Domains administrators let everyone make an address on. */
-    openToEveryone(): DomainRow[] {
-      return this.verified().filter((row) => row.addressPolicy === 'everyone');
+    /** Domains `accountId` may make its own address on: the open ones, and its own. */
+    addressableBy(accountId: string): DomainRow[] {
+      return this.verified().filter(
+        (row) =>
+          row.ownerId === accountId || (row.ownerId === null && row.addressPolicy === 'everyone'),
+      );
     },
   };
 }

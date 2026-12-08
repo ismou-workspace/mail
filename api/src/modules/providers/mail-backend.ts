@@ -1,8 +1,8 @@
 import type {
+  Email,
   MailFolder,
   MailFolderChange,
   MailSearch,
-  Message,
 } from '@ismou-workspace/mail-contracts';
 
 /** A message as the providers serve it: the entity's frame and its data. */
@@ -11,7 +11,7 @@ export interface MessageView {
   mailboxId: string;
   createdAt: Date;
   updatedAt: Date;
-  data: Message;
+  data: Email;
 }
 
 export interface ListQuery {

@@ -1,5 +1,5 @@
 import type { Entity } from '@ismou-workspace/contracts';
-import type { Mailbox, Message } from '@ismou-workspace/mail-contracts';
+import type { Email, Mailbox } from '@ismou-workspace/mail-contracts';
 import { describe, expect, it } from 'vitest';
 import {
   composeHtml,
@@ -48,11 +48,11 @@ const mailbox: Entity<Mailbox> = {
 function message(
   id: string,
   date: string,
-  data: Partial<Message> = {},
+  data: Partial<Email> = {},
   providerId = 'mail',
-): Entity<Message> {
+): Entity<Email> {
   return {
-    type: 'mail.message',
+    type: 'mail.email',
     providerId,
     ownerId: 'ada',
     id,

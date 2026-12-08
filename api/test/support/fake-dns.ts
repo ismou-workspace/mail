@@ -14,6 +14,7 @@ export function createFakeDns() {
   const aaaa = new Map<string, string[]>();
   const ptr = new Map<string, string[]>();
   const srv = new Map<string, { name: string; port: number; priority: number }[]>();
+  const ns = new Map<string, string[]>();
 
   const answer = <T>(map: Map<string, T[]>, name: string): Promise<T[]> => {
     const found = map.get(key(name));
@@ -27,6 +28,7 @@ export function createFakeDns() {
     aaaa: (name) => answer(aaaa, name),
     reverse: (address) => answer(ptr, reverseName(address)),
     srv: (name) => answer(srv, name),
+    ns: (name) => answer(ns, name),
     raw: async (name, rrtype) => {
       switch (rrtype) {
         case 'TXT':
@@ -54,6 +56,7 @@ export function createFakeDns() {
         hosts.map((exchange, index) => ({ exchange, priority: (index + 1) * 10 })),
       ),
     setA: (name: string, ...addresses: string[]) => a.set(key(name), addresses),
+    setNs: (name: string, ...servers: string[]) => ns.set(key(name), servers),
     setPtr: (address: string, ...names: string[]) => ptr.set(reverseName(address), names),
     delete: (name: string) => {
       txt.delete(key(name));

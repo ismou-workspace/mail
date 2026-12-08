@@ -6,12 +6,12 @@ import {
   useEntityTypes,
 } from '@ismou-workspace/app-react';
 import {
+  EMAIL_TYPE_ID,
   MAILBOX_OPERATIONS,
   MAILBOX_TYPE_ID,
   type MailFolder,
   MailFolderListSchema,
   type MailFolderRole,
-  MESSAGE_TYPE_ID,
 } from '@ismou-workspace/mail-contracts';
 import type { EntityMenuAction } from '@ismou-workspace/ui';
 import { fetchJson } from '@ismou-workspace/web-kit';
@@ -37,7 +37,7 @@ import {
   useMailboxes,
 } from '../mailboxes/use-mailboxes';
 import {
-  type MessageEntity,
+  type EmailEntity,
   rawUrl,
   useBulkChange,
   useDeleteMessage,
@@ -47,7 +47,7 @@ import {
 /** The mailbox a message lies in, among the account's. */
 export function mailboxOfMessage(
   mailboxes: readonly MailboxEntity[] | undefined,
-  message: Pick<MessageEntity, 'providerId' | 'ownerId' | 'data'>,
+  message: Pick<EmailEntity, 'providerId' | 'ownerId' | 'data'>,
 ): MailboxEntity | undefined {
   return mailboxes?.find(
     (mailbox) =>
@@ -91,20 +91,20 @@ export function useMessageActions() {
   const folders = useAllFolders(mailboxes.data?.entities);
   const can = useEntityAbility();
   const types = useEntityTypes();
-  const messageType = types?.get(MESSAGE_TYPE_ID);
+  const emailType = types?.get(EMAIL_TYPE_ID);
   const mailboxType = types?.get(MAILBOX_TYPE_ID);
   const update = useUpdateMessage();
   const bulk = useBulkChange();
   const remove = useDeleteMessage();
 
-  function contextOf(message: MessageEntity) {
+  function contextOf(message: EmailEntity) {
     const mailbox = mailboxOfMessage(mailboxes.data?.entities, message);
     const list = mailbox ? (folders.get(entityKey(mailbox)) ?? []) : [];
     const roleOf = (role: MailFolderRole) => list.find((folder) => folder.role === role);
     const provider = mailbox && providerOf(mailboxes.data?.providers, mailbox);
     const writable =
       mailbox !== undefined &&
-      can(message, messageType, provider, 'update') &&
+      can(message, emailType, provider, 'update') &&
       can(mailbox, mailboxType, provider, MAILBOX_OPERATIONS.bulk);
     const inRole = (role: MailFolderRole) => {
       const folder = roleOf(role);
@@ -113,32 +113,31 @@ export function useMessageActions() {
     return { mailbox, list, roleOf, writable, inRole, provider };
   }
 
-  const move = (message: MessageEntity, folder: string) => {
+  const move = (message: EmailEntity, folder: string) => {
     const { mailbox } = contextOf(message);
     if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'move', folder });
   };
 
   const actions = {
     contextOf,
-    markSeen: (message: MessageEntity, seen: boolean) =>
-      update.mutate({ message, change: { seen } }),
-    flag: (message: MessageEntity, flagged: boolean) =>
+    markSeen: (message: EmailEntity, seen: boolean) => update.mutate({ message, change: { seen } }),
+    flag: (message: EmailEntity, flagged: boolean) =>
       update.mutate({ message, change: { flagged } }),
     move,
-    archive: (message: MessageEntity) => {
+    archive: (message: EmailEntity) => {
       const archive = contextOf(message).roleOf('archive');
       if (archive) move(message, archive.id);
     },
-    trash: (message: MessageEntity) => {
+    trash: (message: EmailEntity) => {
       const { mailbox } = contextOf(message);
       if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'trash' });
     },
-    deleteForever: (message: MessageEntity) => remove.mutate(message),
+    deleteForever: (message: EmailEntity) => remove.mutate(message),
     error: update.error ?? bulk.error ?? remove.error,
   };
 
   /** The menu of a message, in a row or in the reader. */
-  function menuFor(message: MessageEntity): EntityMenuAction[] {
+  function menuFor(message: EmailEntity): EntityMenuAction[] {
     const context = contextOf(message);
     const menu: EntityMenuAction[] = [];
     if (context.writable) {
@@ -218,7 +217,7 @@ export function useMessageActions() {
       const forever =
         (context.inRole('trash') || context.inRole('spam')) &&
         context.mailbox?.data.capabilities.deleteForever &&
-        can(message, messageType, context.provider, 'delete');
+        can(message, emailType, context.provider, 'delete');
       menu.push(
         forever
           ? {

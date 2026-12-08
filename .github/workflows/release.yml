@@ -64,13 +64,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-      # The entity types it provides, for the apps using them: npm trusted publishing, no token.
-      # npm trusts the workflow that started the run: called by sdk-refresh.yml, this one can't
-      # publish, and needn't (a refresh changes no entity type; their last version stays).
+      # The entity types it provides, packed from the tag (published last, below).
       - if: ${{ !inputs.refresh }}
         run: pnpm --filter @ismou-workspace/mail-contracts exec pnpm pack --pack-destination "$RUNNER_TEMP/contracts"
-      - if: ${{ !inputs.refresh }}
-        run: npm publish "$RUNNER_TEMP"/contracts/*.tgz --access public
       - name: Name the bundle in ismou-app.json on main
         run: |
           cp dist/ismou-app.json "$RUNNER_TEMP/ismou-app.json"
@@ -95,3 +91,9 @@ jobs:
           tags: |
             ghcr.io/${{ github.repository }}:${{ env.TAG }}
             ghcr.io/${{ github.repository }}:latest
+      # The entity types, for the apps using them: npm trusted publishing, no token. Last, so the
+      # marketplace and the image never wait on npm. npm trusts the workflow that started the
+      # run: called by sdk-refresh.yml, this one can't publish, and needn't (a refresh changes no
+      # entity type; their last version stays).
+      - if: ${{ !inputs.refresh }}
+        run: npm publish "$RUNNER_TEMP"/contracts/*.tgz --access public

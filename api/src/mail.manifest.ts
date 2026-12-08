@@ -1,5 +1,5 @@
 import type { AppManifestDeclaration } from '@ismou-workspace/contracts';
-import { mailboxType, messageType } from '@ismou-workspace/mail-contracts';
+import { emailType, mailboxType } from '@ismou-workspace/mail-contracts';
 
 export const mailManifest: AppManifestDeclaration = {
   id: 'mail',
@@ -15,9 +15,9 @@ export const mailManifest: AppManifestDeclaration = {
     'mail.mailbox:write',
     'mail.mailbox:send',
     'mail.mailbox:share',
-    'mail.message:read',
-    'mail.message:write',
-    'mail.message:send',
+    'mail.email:read',
+    'mail.email:write',
+    'mail.email:send',
   ],
-  types: [mailboxType, messageType],
+  types: [mailboxType, emailType],
 };

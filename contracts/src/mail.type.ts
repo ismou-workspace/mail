@@ -2,18 +2,18 @@ import { defineEntityType } from '@ismou-workspace/contracts';
 import { z } from 'zod';
 
 /*
- * `mail.mailbox` and `mail.message`: a mailbox (an address and its folders) and the messages in
+ * `mail.mailbox` and `mail.email`: a mailbox (an address and its folders) and the emails in
  * it, whoever provides them: the mail app (mailboxes on a domain of the platform, and those
  * linked over IMAP and SMTP) or a bridge (Gmail). Every provider serves these fields; what a
  * provider can't do, its mailbox says (`capabilities`).
  *
- * Both types share their permissions' names, so a share of a mailbox reaches its messages: `read`
+ * Both types share their permissions' names, so a share of a mailbox reaches its emails: `read`
  * (see), `write` (organize: flags, folders, drafts, deletion), `send` (send as the mailbox), and
  * `share`, which builds on `send`: only those who may send as a mailbox share it.
  */
 
 export const MAILBOX_TYPE_ID = 'mail.mailbox';
-export const MESSAGE_TYPE_ID = 'mail.message';
+export const EMAIL_TYPE_ID = 'mail.email';
 
 /** The mailbox's own operations. */
 export const MAILBOX_OPERATIONS = {
@@ -37,7 +37,7 @@ export const MAILBOX_OPERATIONS = {
 } as const;
 
 /** The message's own operations. */
-export const MESSAGE_OPERATIONS = {
+export const EMAIL_OPERATIONS = {
   /** GET → `MailBody`: its HTML (never sanitized: the reader does) and text. */
   body: 'body',
   /** GET `?id=<attachment id>` → the attachment's bytes (`inline` for an inline picture). */
@@ -199,10 +199,10 @@ export const MailFolderRefSchema = z.object({ id: z.string().min(1) });
 /** The folder to empty: one whose role is `trash` or `spam`. */
 export const MailEmptyFolderSchema = z.object({ folder: z.string().min(1) });
 
-// mail.message -----------------------------------------------------------------------------------
+// mail.email -------------------------------------------------------------------------------------
 
 export const MailAttachmentSchema = z.object({
-  /** The provider's own id for it, within the message (`MESSAGE_OPERATIONS.attachment`). */
+  /** The provider's own id for it, within the message (`EMAIL_OPERATIONS.attachment`). */
   id: z.string(),
   name: z.string(),
   contentType: z.string(),
@@ -234,7 +234,7 @@ export const MailAuthenticationSchema = z.object({
 
 export type MailAuthentication = z.infer<typeof MailAuthenticationSchema>;
 
-export const MessageSchema = z.object({
+export const EmailSchema = z.object({
   /** The mailbox it lies in (its parent). */
   mailboxId: z.string(),
   /** The folders it lies in: one, or several where the mailbox has labels. */
@@ -275,7 +275,7 @@ export const MessageSchema = z.object({
   unsubscribe: z.string().nullable().default(null),
 });
 
-export type Message = z.infer<typeof MessageSchema>;
+export type Email = z.infer<typeof EmailSchema>;
 
 /** A message's content, for the reader to show: its HTML is the sender's, untouched. */
 export const MailBodySchema = z.object({
@@ -316,7 +316,7 @@ export type ParsedMailDraft = z.output<typeof MailDraftInputSchema>;
  * A change to a message (`update`): its flags, and the folders it lies in. `folder` moves it
  * (out of every other); `addFolders` and `removeFolders` label it (mailboxes with `labels`).
  */
-export const MessageUpdateSchema = z.object({
+export const EmailUpdateSchema = z.object({
   seen: z.boolean().optional(),
   flagged: z.boolean().optional(),
   folder: z.string().min(1).optional(),
@@ -324,7 +324,7 @@ export const MessageUpdateSchema = z.object({
   removeFolders: z.array(z.string().min(1)).optional(),
 });
 
-export type MessageUpdate = z.input<typeof MessageUpdateSchema>;
+export type EmailUpdate = z.input<typeof EmailUpdateSchema>;
 
 /** The changes `bulk` makes to many messages of one mailbox. */
 export const MAIL_BULK_ACTIONS = [
@@ -377,7 +377,7 @@ export const MailSendResultSchema = z.object({
 export type MailSendResult = z.infer<typeof MailSendResultSchema>;
 
 /** What a list of messages takes (every parameter optional). */
-export const MESSAGE_LIST_PARAMS = {
+export const EMAIL_LIST_PARAMS = {
   /** A mailbox id: its messages only. */
   mailbox: 'mailbox',
   /** A folder id, or a role (`inbox`): within every mailbox listed, the folder playing it. */
@@ -396,7 +396,7 @@ export const MESSAGE_LIST_PARAMS = {
   flagged: 'flagged',
 } as const;
 
-export const MessageListParamsSchema = z.object({
+export const EmailListParamsSchema = z.object({
   mailbox: z.string().min(1).optional(),
   folder: z.string().min(1).optional(),
   search: z.string().trim().max(500).optional(),
@@ -407,7 +407,7 @@ export const MessageListParamsSchema = z.object({
   flagged: z.literal('true').optional(),
 });
 
-export type MessageListParams = z.output<typeof MessageListParamsSchema>;
+export type EmailListParams = z.output<typeof EmailListParamsSchema>;
 
 /** Whether a folder id names a role (`inbox`) rather than one folder. */
 export function isFolderRole(folder: string): folder is MailFolderRole {
@@ -446,13 +446,13 @@ export const mailboxType = defineEntityType({
       permissions: {
         read: {
           label: 'Read mail',
-          description: 'See mailboxes, their folders and their messages.',
+          description: 'See mailboxes, their folders and their emails.',
         },
         write: {
           label: 'Organize mail',
-          description: 'Mark, move, file and delete messages, write drafts, manage folders.',
+          description: 'Mark, move, file and delete emails, write drafts, manage folders.',
         },
-        send: { label: 'Send mail', description: 'Send messages from these mailboxes.' },
+        send: { label: 'Send mail', description: 'Send emails from these mailboxes.' },
         share: { label: 'Share mailboxes', description: 'Share mailboxes with other people.' },
       },
       operations: {
@@ -466,8 +466,8 @@ export const mailboxType = defineEntityType({
         'update-folder': 'Rename and move folders',
         'delete-folder': 'Delete folders',
         'empty-folder': 'Empty the trash or the spam',
-        bulk: 'Change many messages',
-        send: 'Send messages',
+        bulk: 'Change many emails',
+        send: 'Send emails',
       },
     },
     fr: {
@@ -476,16 +476,16 @@ export const mailboxType = defineEntityType({
       permissions: {
         read: {
           label: 'Lire les mails',
-          description: 'Voir les boîtes mail, leurs dossiers et leurs messages.',
+          description: 'Voir les boîtes mail, leurs dossiers et leurs e-mails.',
         },
         write: {
           label: 'Organiser les mails',
           description:
-            'Marquer, déplacer, classer et supprimer des messages, écrire des brouillons, gérer les dossiers.',
+            'Marquer, déplacer, classer et supprimer des e-mails, écrire des brouillons, gérer les dossiers.',
         },
         send: {
           label: 'Envoyer des mails',
-          description: 'Envoyer des messages depuis ces boîtes.',
+          description: 'Envoyer des e-mails depuis ces boîtes.',
         },
         share: {
           label: 'Partager les boîtes mail',
@@ -503,19 +503,19 @@ export const mailboxType = defineEntityType({
         'update-folder': 'Renommer et déplacer des dossiers',
         'delete-folder': 'Supprimer des dossiers',
         'empty-folder': 'Vider la corbeille ou les spams',
-        bulk: 'Modifier plusieurs messages',
-        send: 'Envoyer des messages',
+        bulk: 'Modifier plusieurs e-mails',
+        send: 'Envoyer des e-mails',
       },
     },
   },
 });
 
-export const messageType = defineEntityType({
-  id: MESSAGE_TYPE_ID,
+export const emailType = defineEntityType({
+  id: EMAIL_TYPE_ID,
   version: 1,
   parent: MAILBOX_TYPE_ID,
   titleFields: ['subject'],
-  data: MessageSchema,
+  data: EmailSchema,
   permissions: PERMISSIONS,
   operations: {
     list: 'read',
@@ -523,63 +523,63 @@ export const messageType = defineEntityType({
     create: 'write',
     update: 'write',
     delete: 'write',
-    [MESSAGE_OPERATIONS.body]: 'read',
-    [MESSAGE_OPERATIONS.attachment]: 'read',
-    [MESSAGE_OPERATIONS.raw]: 'read',
-    [MESSAGE_OPERATIONS.send]: 'send',
+    [EMAIL_OPERATIONS.body]: 'read',
+    [EMAIL_OPERATIONS.attachment]: 'read',
+    [EMAIL_OPERATIONS.raw]: 'read',
+    [EMAIL_OPERATIONS.send]: 'send',
   },
   messages: {
     en: {
-      name: 'Message',
-      plural: 'Messages',
+      name: 'Email',
+      plural: 'Emails',
       permissions: {
-        read: { label: 'Read messages', description: 'See messages and their attachments.' },
+        read: { label: 'Read emails', description: 'See emails and their attachments.' },
         write: {
-          label: 'Organize messages',
-          description: 'Mark, move and delete messages, and write drafts.',
+          label: 'Organize emails',
+          description: 'Mark, move and delete emails, and write drafts.',
         },
-        send: { label: 'Send messages', description: 'Send drafts.' },
-        share: { label: 'Share messages', description: 'Share messages with other people.' },
+        send: { label: 'Send emails', description: 'Send drafts.' },
+        share: { label: 'Share emails', description: 'Share emails with other people.' },
       },
       operations: {
-        list: 'List messages',
-        read: 'View a message',
+        list: 'List emails',
+        read: 'View a email',
         create: 'Write drafts',
-        update: 'Mark, move and edit messages',
-        delete: 'Delete messages for good',
-        body: 'Read a message',
+        update: 'Mark, move and edit emails',
+        delete: 'Delete emails for good',
+        body: 'Read a email',
         attachment: 'Open attachments',
-        raw: 'Download messages',
+        raw: 'Download emails',
         send: 'Send drafts',
       },
     },
     fr: {
-      name: 'Message',
-      plural: 'Messages',
+      name: 'E-mail',
+      plural: 'E-mails',
       permissions: {
         read: {
-          label: 'Lire les messages',
-          description: 'Voir les messages et leurs pièces jointes.',
+          label: 'Lire les e-mails',
+          description: 'Voir les e-mails et leurs pièces jointes.',
         },
         write: {
-          label: 'Organiser les messages',
-          description: 'Marquer, déplacer et supprimer des messages, et écrire des brouillons.',
+          label: 'Organiser les e-mails',
+          description: 'Marquer, déplacer et supprimer des e-mails, et écrire des brouillons.',
         },
-        send: { label: 'Envoyer des messages', description: 'Envoyer des brouillons.' },
+        send: { label: 'Envoyer des e-mails', description: 'Envoyer des brouillons.' },
         share: {
-          label: 'Partager les messages',
-          description: "Partager des messages avec d'autres personnes.",
+          label: 'Partager les e-mails',
+          description: "Partager des e-mails avec d'autres personnes.",
         },
       },
       operations: {
-        list: 'Lister les messages',
-        read: 'Voir un message',
+        list: 'Lister les e-mails',
+        read: 'Voir un e-mail',
         create: 'Écrire des brouillons',
-        update: 'Marquer, déplacer et modifier des messages',
-        delete: 'Supprimer des messages définitivement',
-        body: 'Lire un message',
+        update: 'Marquer, déplacer et modifier des e-mails',
+        delete: 'Supprimer des e-mails définitivement',
+        body: 'Lire un e-mail',
         attachment: 'Ouvrir les pièces jointes',
-        raw: 'Télécharger des messages',
+        raw: 'Télécharger des e-mails',
         send: 'Envoyer des brouillons',
       },
     },

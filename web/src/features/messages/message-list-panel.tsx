@@ -42,7 +42,7 @@ import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { useMailDates } from './use-mail-dates';
 import { useMailLocation } from './use-mail-location';
 import { mailboxOfMessage, useMessageActions } from './use-message-actions';
-import { type MessageEntity, useBulkChange, useMessageList } from './use-messages';
+import { type EmailEntity, useBulkChange, useMessageList } from './use-messages';
 
 export interface MessageListPanelProps {
   /** The reader is open beside the list. */
@@ -50,7 +50,7 @@ export interface MessageListPanelProps {
 }
 
 /** Who a row names: the sender, or for what the mailbox sent, whom it went to. */
-function counterpart(message: MessageEntity, sentFolder: boolean, t: (names: string) => string) {
+function counterpart(message: EmailEntity, sentFolder: boolean, t: (names: string) => string) {
   if (sentFolder || message.data.draft) {
     return t(message.data.to.map(displayName).join(', '));
   }
@@ -100,7 +100,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
   useMailAssistant({ title, messages: list.data ? messages : undefined, folder: location.folder });
 
   const pickedMessages = messages.filter((message) => picked.has(entityKey(message)));
-  const toggle = (message: MessageEntity, checked: boolean) =>
+  const toggle = (message: EmailEntity, checked: boolean) =>
     setPicked((current) => {
       const next = new Set(current);
       if (checked) next.add(entityKey(message));
@@ -110,7 +110,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
 
   /** One change to the picked messages, mailbox by mailbox. */
   async function applyToPicked(action: 'read' | 'unread' | 'trash' | 'archive') {
-    const groups = new Map<string, MessageEntity[]>();
+    const groups = new Map<string, EmailEntity[]>();
     for (const message of pickedMessages) {
       const key = message.data.mailboxId + message.providerId + message.ownerId;
       groups.set(key, [...(groups.get(key) ?? []), message]);
@@ -137,7 +137,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
     }
   }
 
-  function renderRow(message: MessageEntity) {
+  function renderRow(message: EmailEntity) {
     const key = entityKey(message);
     const context = actions.contextOf(message);
     const { data } = message;

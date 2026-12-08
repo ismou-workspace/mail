@@ -19,6 +19,8 @@ export interface DnsResolver {
   /** The names an address's reverse DNS gives. */
   reverse(address: string): Promise<string[]>;
   srv(name: string): Promise<{ name: string; port: number; priority: number }[]>;
+  /** A zone's name servers. */
+  ns(name: string): Promise<string[]>;
   /** mailauth's resolver: Node's `resolve(name, rrtype)`. */
   raw(name: string, rrtype: string): Promise<unknown>;
 }
@@ -52,6 +54,7 @@ export function createSystemDnsResolver(): DnsResolver {
     aaaa: (name) => resolver.resolve6(name),
     reverse: (address) => resolver.reverse(address),
     srv: (name) => resolver.resolveSrv(name),
+    ns: (name) => resolver.resolveNs(name),
     raw: (name, rrtype) => resolver.resolve(name, rrtype as 'TXT'),
   };
 }

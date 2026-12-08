@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  EmailListParamsSchema,
+  emailType,
   MailBulkChangeSchema,
   MailDraftInputSchema,
-  MessageListParamsSchema,
   mailboxType,
-  messageType,
 } from '../src/mail.type.ts';
 
 describe('the mail types', () => {
   it('share their permissions, so a mailbox share reaches its messages', () => {
-    expect(mailboxType.permissions).toEqual(messageType.permissions);
-    expect(messageType.parent).toBe(mailboxType.id);
+    expect(mailboxType.permissions).toEqual(emailType.permissions);
+    expect(emailType.parent).toBe(mailboxType.id);
     expect(mailboxType.permissions.share).toBe('send');
   });
 
   it('send with the send permission only', () => {
     expect(mailboxType.operations.send).toBe('send');
-    expect(messageType.operations.send).toBe('send');
+    expect(emailType.operations.send).toBe('send');
   });
 });
 
@@ -41,8 +41,8 @@ describe('a draft', () => {
 
 describe('a list of messages', () => {
   it('takes 50 by default, at most 100', () => {
-    expect(MessageListParamsSchema.parse({}).limit).toBe(50);
-    expect(MessageListParamsSchema.safeParse({ limit: '500' }).success).toBe(false);
+    expect(EmailListParamsSchema.parse({}).limit).toBe(50);
+    expect(EmailListParamsSchema.safeParse({ limit: '500' }).success).toBe(false);
   });
 });
 

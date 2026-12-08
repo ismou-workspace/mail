@@ -1,6 +1,6 @@
 # Mail
 
-Mail gives each account its mailboxes, read and written in one place: addresses on the platform's own domains, which the app receives and sends itself, and mailboxes kept elsewhere, linked over IMAP and SMTP. It publishes the `mail.mailbox` and `mail.message` entity types (`@ismou-workspace/mail-contracts`), which the Google Bridge provides too, for Gmail.
+Mail gives each account its mailboxes, read and written in one place: addresses on the platform's own domains, which the app receives and sends itself, and mailboxes kept elsewhere, linked over IMAP and SMTP. It publishes the `mail.mailbox` and `mail.email` entity types (`@ismou-workspace/mail-contracts`), which the Google Bridge provides too, for Gmail.
 
 ## Mailboxes
 
@@ -8,7 +8,7 @@ Mail gives each account its mailboxes, read and written in one place: addresses 
 - **Linked.** A mailbox elsewhere, over IMAP and SMTP (`source: 'imap'`). Its servers are found from its address (autoconfig, then the usual names); both are signed in to before it is saved. Its password is sealed in the database. Providers asking for OAuth only (Gmail, Outlook) are named: Gmail is linked through the Google Bridge instead.
 - **Shared.** A mailbox is shared as any entity, through the core: who it is shared with reads it, and may send from it if the share allows it.
 
-A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sending name and its signature. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.message` answers, and the web client merges them.
+A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sending name and its signature. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
 
 ## Sending
 
@@ -27,15 +27,19 @@ The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the ho
 
 ## Domains
 
-Administrators add the domains the server's addresses live on, in **Settings › Administration**. Each one is checked as Gmail requires of a sender, and shows the records to set:
+Every account sets up its own domains in **Settings** (unless administrators keep domains to themselves: **Accounts set up their own domains**, in the administration's **Server**), and administrators the platform's in **Settings › Administration**, where they see every domain. Setting one up asks only its name: the app makes everything else, and shows the records to publish, each with its name (short, within its zone, or full) and its value to copy, or all of them as a zone file to import. Its name servers tell where its DNS is managed (Cloudflare, OVHcloud, GoDaddy, Gandi...): the page links there. While the page is open, the records are checked every 30 seconds (every 10 minutes otherwise), a bar counting those found.
+
+Each domain is checked as Gmail requires of a sender:
 
 - **MX** naming the server's hostname;
 - **SPF** allowing the server's addresses (or the relay);
 - **DKIM**: a 2048-bit key made for the domain, its selector naming the month (`ismou202612`). A rotation publishes a new key beside the old one, then signs with it once its record checks;
 - **DMARC**, at least `p=none`;
-- **reverse DNS**: the server's addresses naming its hostname, which names them back; and none of them on the main blocklists.
+- **reverse DNS**: the server's addresses naming its hostname, which names them back; and none of them on the main blocklists. These are the server's, which its administrators set: an account is only told whether the server is ready.
 
-A domain is verified once its required records check; only then are addresses created on it. Its policy says who may create one: administrators only, or everyone.
+A domain is verified once its required records check; only then are addresses created on it. On an account's own domain, its owner creates its own addresses (in **Settings**, or straight from the domain once it is ready); on the platform's, its policy says who: administrators only, or every account its own. A domain's first mailbox receives its `postmaster@` and `abuse@`.
+
+**Who holds a domain.** Its DKIM key, made for each claim, is also the proof: several accounts may claim the same name, and the first whose key is published, which only who manages its DNS can do, keeps it; the other claims go. A domain set up is never claimed again. An account has at most 10 domains; when it goes, its domains go with it, but those still holding others' mailboxes, which become the platform's.
 
 ## Server
 

@@ -9,7 +9,7 @@ import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { displayName } from '../composer/recipients';
 import { useMailLocation } from '../messages/use-mail-location';
-import type { MessageEntity } from '../messages/use-messages';
+import type { EmailEntity } from '../messages/use-messages';
 
 const OpenMessageInput = z.object({
   providerId: z.string().min(1),
@@ -33,7 +33,7 @@ export function useMailAssistant({
 }: {
   title: string;
   /** The messages listed, newest first; `undefined` while loading. */
-  messages: readonly MessageEntity[] | undefined;
+  messages: readonly EmailEntity[] | undefined;
   folder: string;
 }) {
   const navigate = useNavigate();

@@ -17,23 +17,29 @@ export function createAccountRoutes({
   preferences,
   domains,
   hostingReady,
+  accountDomains,
   requirePermissions,
 }: {
   preferences: PreferencesService;
   domains: DomainService;
   hostingReady: () => boolean;
+  /** Accounts may add domains of their own now. */
+  accountDomains: () => boolean;
   requirePermissions: RequirePermissions;
 }) {
   const readMail = requirePermissions(typePermission(MAILBOX_TYPE_ID, 'read'));
 
   return new Hono()
     .get(MAIL_API_PATHS.capabilities, readMail, (context) => {
-      const { administrator } = context.get('current');
-      const open = administrator ? domains.verified() : domains.openToEveryone();
+      const { administrator, account } = context.get('current');
+      // Its own address, as anyone's: others' are made in the administration.
+      const open = domains.addressableBy(account.id);
+      const ready = hostingReady();
       return context.json({
         administrator,
-        hostingReady: hostingReady(),
+        hostingReady: ready,
         domains: open.map((domain) => ({ id: domain.id, name: domain.name })),
+        ownDomains: administrator || accountDomains(),
       } satisfies MailCapabilities);
     })
     .get(MAIL_API_PATHS.preferences, readMail, (context) =>

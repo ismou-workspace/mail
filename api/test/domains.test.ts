@@ -1,3 +1,5 @@
+import type { ProviderEntity } from '@ismou-workspace/contracts';
+import { MAILBOX_TYPE_ID } from '@ismou-workspace/mail-contracts';
 import type { MailDomain } from '@ismou-workspace/mail-contracts/api';
 import { MAIL_API_PATHS } from '@ismou-workspace/mail-contracts/api';
 import { describe, expect, it } from 'vitest';
@@ -8,6 +10,8 @@ import {
   GRACE,
   HOSTNAME,
   json,
+  PROVIDED_MAILBOXES,
+  providedEntity,
   SERVER_IP,
 } from './support/mail-test-app';
 
@@ -128,18 +132,108 @@ describe('mail domains', () => {
     expect(rotated.status).toBe('verified');
   });
 
-  it('are for administrators only, and refuse going while mailboxes use them', async () => {
+  it('show each account its own, administrators every one, and refuse going while used', async () => {
     const test = await createMailTest();
     const domain = await test.verifiedDomain();
     await test.hostedMailbox(GRACE, `grace@${DOMAIN}`);
     const grace = test.signIn(GRACE);
-    expect((await test.send(grace, 'GET', MAIL_API_PATHS.domains)).status).toBe(403);
+    const own = await json<{ domains: MailDomain[] }>(
+      test.send(grace, 'GET', MAIL_API_PATHS.domains),
+    );
+    expect(own.domains).toEqual([]);
+    const path = MAIL_API_PATHS.domain.replace(':domainId', domain.id);
+    expect((await test.send(grace, 'GET', path)).status).toBe(404);
     const admin = test.signIn(ADA, { administrator: true });
     const { domains } = await json<{ domains: MailDomain[] }>(
       test.send(admin, 'GET', MAIL_API_PATHS.domains),
     );
-    expect(domains).toMatchObject([{ name: DOMAIN, mailboxes: 1 }]);
-    const path = MAIL_API_PATHS.domain.replace(':domainId', domain.id);
+    expect(domains).toMatchObject([{ name: DOMAIN, mailboxes: 1, ownerId: null }]);
     expect((await test.send(admin, 'DELETE', path)).status).toBe(409);
+  });
+
+  it('let an account set up its own domain, then make its addresses there', async () => {
+    const test = await createMailTest();
+    await test.configureServer();
+    test.dns.setNs('grace.dev', 'ada.ns.cloudflare.com', 'bob.ns.cloudflare.com');
+    const grace = test.signIn(GRACE);
+    const capabilities = await json<{ ownDomains: boolean }>(
+      test.send(grace, 'GET', MAIL_API_PATHS.capabilities),
+    );
+    expect(capabilities.ownDomains).toBe(true);
+    expect(
+      (await test.send(grace, 'POST', MAIL_API_PATHS.domains, { name: 'x.org', platform: true }))
+        .status,
+    ).toBe(403);
+
+    const created = await json<MailDomain>(
+      test.send(grace, 'POST', MAIL_API_PATHS.domains, { name: 'grace.dev' }),
+    );
+    expect(created).toMatchObject({
+      ownerId: GRACE,
+      zone: 'grace.dev',
+      status: 'pending',
+      dnsHost: { name: 'Cloudflare', url: 'https://dash.cloudflare.com/' },
+    });
+    test.publish(created);
+    const checkPath = MAIL_API_PATHS.domainCheck.replace(':domainId', created.id);
+    // Checked a moment ago: answered as it was.
+    expect((await json<MailDomain>(test.send(grace, 'POST', checkPath))).status).toBe('pending');
+    const verified = await test.services.domains.check(created.id, GRACE);
+    expect(verified.status).toBe('verified');
+
+    // Its owner makes addresses there, and no one else does.
+    const mailbox = await json<ProviderEntity>(
+      test.provider('POST', PROVIDED_MAILBOXES, {
+        ownerId: GRACE,
+        body: { address: 'hello@grace.dev', name: null },
+      }),
+    );
+    expect(mailbox.data).toMatchObject({ address: 'hello@grace.dev' });
+    expect(
+      (
+        await test.provider('POST', PROVIDED_MAILBOXES, {
+          ownerId: ADA,
+          body: { address: 'ada@grace.dev', name: null },
+        })
+      ).status,
+    ).toBe(403);
+    // Its first mailbox answers for the domain.
+    expect(test.services.domains.find(created.id)?.postmasterMailboxId).toBe(mailbox.id);
+    expect(
+      (
+        await test.provider('DELETE', providedEntity(MAILBOX_TYPE_ID, mailbox.id), {
+          ownerId: GRACE,
+        })
+      ).status,
+    ).toBe(204);
+  });
+
+  it('go to whoever publishes its own key first', async () => {
+    const test = await createMailTest();
+    await test.configureServer();
+    const squatter = await test.services.domains.create({ name: 'grace.dev' }, ADA);
+    const owner = await test.services.domains.create({ name: 'grace.dev' }, GRACE);
+    await expect(test.services.domains.create({ name: 'grace.dev' }, GRACE)).rejects.toThrow(
+      'being set up',
+    );
+    test.publish(owner);
+    expect((await test.services.domains.check(owner.id, GRACE)).status).toBe('verified');
+    expect(test.services.domains.find(squatter.id)).toBeUndefined();
+    await expect(test.services.domains.create({ name: 'grace.dev' }, ADA)).rejects.toThrow(
+      'already set up',
+    );
+  });
+
+  it('stay with administrators when they keep them', async () => {
+    const test = await createMailTest();
+    await test.configureServer({ accountDomains: false });
+    const grace = test.signIn(GRACE);
+    expect(
+      (await json<{ ownDomains: boolean }>(test.send(grace, 'GET', MAIL_API_PATHS.capabilities)))
+        .ownDomains,
+    ).toBe(false);
+    expect(
+      (await test.send(grace, 'POST', MAIL_API_PATHS.domains, { name: 'grace.dev' })).status,
+    ).toBe(403);
   });
 });

@@ -1,5 +1,8 @@
 import type { ProviderEntity, ProviderEntityList } from '@ismou-workspace/contracts';
 import {
+  EMAIL_OPERATIONS,
+  EMAIL_TYPE_ID,
+  type Email,
   MAILBOX_OPERATIONS,
   MAILBOX_TYPE_ID,
   type MailBody,
@@ -7,9 +10,6 @@ import {
   type Mailbox,
   type MailFolderList,
   type MailSendResult,
-  MESSAGE_OPERATIONS,
-  MESSAGE_TYPE_ID,
-  type Message,
 } from '@ismou-workspace/mail-contracts';
 import { describe, expect, it } from 'vitest';
 import {
@@ -20,25 +20,25 @@ import {
   HOSTNAME,
   json,
   type MailTest,
+  PROVIDED_EMAILS,
   PROVIDED_MAILBOXES,
-  PROVIDED_MESSAGES,
   providedEntity,
   providedOperation,
   writeDraft,
 } from './support/mail-test-app';
 
-const dataOf = (entity: ProviderEntity) => entity.data as Message;
+const dataOf = (entity: ProviderEntity) => entity.data as Email;
 
 async function list(test: MailTest, ownerId: string, query: string) {
-  const response = await test.provider('GET', `${PROVIDED_MESSAGES}?${query}`, { ownerId });
+  const response = await test.provider('GET', `${PROVIDED_EMAILS}?${query}`, { ownerId });
   expect(response.status).toBe(200);
   return (await json<ProviderEntityList>(response)).entities;
 }
 
 async function sendDraft(test: MailTest, ownerId: string, id: string, body: unknown = {}) {
-  return test.provider('POST', providedOperation(MESSAGE_TYPE_ID, id, MESSAGE_OPERATIONS.send), {
+  return test.provider('POST', providedOperation(EMAIL_TYPE_ID, id, EMAIL_OPERATIONS.send), {
     ownerId,
-    permission: `${MESSAGE_TYPE_ID}:send`,
+    permission: `${EMAIL_TYPE_ID}:send`,
     body,
   });
 }
@@ -121,21 +121,21 @@ describe('hosted mailboxes, as a provider', () => {
     // Signed with the domain's key on its way.
     const raw = await test.provider(
       'GET',
-      providedOperation(MESSAGE_TYPE_ID, received?.id ?? '', MESSAGE_OPERATIONS.raw),
+      providedOperation(EMAIL_TYPE_ID, received?.id ?? '', EMAIL_OPERATIONS.raw),
       { ownerId: GRACE },
     );
     expect(await raw.text()).toMatch(/^DKIM-Signature: .*d=example\.org/m);
     const body = await json<MailBody>(
       test.provider(
         'GET',
-        providedOperation(MESSAGE_TYPE_ID, received?.id ?? '', MESSAGE_OPERATIONS.body),
+        providedOperation(EMAIL_TYPE_ID, received?.id ?? '', EMAIL_OPERATIONS.body),
         { ownerId: GRACE },
       ),
     );
     expect(body.html).toContain('<b>Analytical</b>');
     const attachment = await test.provider(
       'GET',
-      `${providedOperation(MESSAGE_TYPE_ID, received?.id ?? '', MESSAGE_OPERATIONS.attachment)}?id=0`,
+      `${providedOperation(EMAIL_TYPE_ID, received?.id ?? '', EMAIL_OPERATIONS.attachment)}?id=0`,
       { ownerId: GRACE },
     );
     expect(attachment.headers.get('content-disposition')).toMatch(
@@ -243,7 +243,7 @@ describe('hosted mailboxes, as a provider', () => {
     expect(
       dataOf(
         await json<ProviderEntity>(
-          test.provider('GET', providedEntity(MESSAGE_TYPE_ID, draft.id), { ownerId: ADA }),
+          test.provider('GET', providedEntity(EMAIL_TYPE_ID, draft.id), { ownerId: ADA }),
         ),
       ).draft,
     ).toBe(true);
@@ -251,7 +251,7 @@ describe('hosted mailboxes, as a provider', () => {
 
   it('only send from the mailbox’s own addresses', async () => {
     const { test, ada } = await twoMailboxes();
-    const response = await test.provider('POST', `${PROVIDED_MESSAGES}?parent=${ada.id}`, {
+    const response = await test.provider('POST', `${PROVIDED_EMAILS}?parent=${ada.id}`, {
       ownerId: ADA,
       body: (() => {
         const form = new FormData();
@@ -312,9 +312,10 @@ describe('hosted messages', () => {
       );
     expect(await found('bernou')).toEqual(['Bernoulli numbers']);
     expect(await found('subject:engine')).toEqual(['Difference engine']);
-    expect(await found(`from:ada about -looms`)).toEqual([
-      'Difference engine',
+    // Sent within the same second, their order is the ids'.
+    expect((await found(`from:ada about -looms`)).sort()).toEqual([
       'Bernoulli numbers',
+      'Difference engine',
     ]);
     expect(await found('is:unread looms')).toEqual(['Jacquard looms']);
   });
@@ -332,7 +333,7 @@ describe('hosted messages', () => {
 
     const id = first[0]?.id ?? '';
     const updated = await json<ProviderEntity>(
-      test.provider('PATCH', providedEntity(MESSAGE_TYPE_ID, id), {
+      test.provider('PATCH', providedEntity(EMAIL_TYPE_ID, id), {
         ownerId: GRACE,
         body: { seen: true, flagged: true, folder: 'archive' },
       }),
@@ -376,7 +377,7 @@ describe('hosted messages', () => {
     });
     await sendDraft(test, GRACE, reply.id);
     const answered = await json<ProviderEntity>(
-      test.provider('GET', providedEntity(MESSAGE_TYPE_ID, question?.id ?? ''), { ownerId: GRACE }),
+      test.provider('GET', providedEntity(EMAIL_TYPE_ID, question?.id ?? ''), { ownerId: GRACE }),
     );
     expect(dataOf(answered).answered).toBe(true);
     const [original] = await list(test, ADA, `mailbox=${ada.id}&folder=sent`);

@@ -1,5 +1,5 @@
 /*
- * The search a list takes (`MESSAGE_LIST_PARAMS.search`): words, and Gmail's operators that every
+ * The search a list takes (`EMAIL_LIST_PARAMS.search`): words, and Gmail's operators that every
  * provider understands. Gmail takes the text as it is; the others read it with `mailSearchOf`.
  *
  *   from:ada  to:bob@example.com  subject:invoice  has:attachment  is:unread  is:starred

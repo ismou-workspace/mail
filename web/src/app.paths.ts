@@ -7,7 +7,7 @@ export const MAIL_WEB_PATHS = {
   /** A mailbox, as other apps link to it: its inbox. */
   mailbox: MAIL_PAGE_PATHS.mailbox,
   /** The list with one message, of any provider, open in the reader beside it. */
-  message: MAIL_PAGE_PATHS.message,
+  email: MAIL_PAGE_PATHS.email,
   /** The account's mailboxes and preferences. */
   settings: '/settings',
   /** The mail server, its domains and the mailboxes it hosts: administrators. */

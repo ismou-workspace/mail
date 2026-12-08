@@ -1,10 +1,10 @@
 import { useAppSession } from '@ismou-workspace/app-react';
 import { EmptyState, Stack } from '@ismou-workspace/ui';
 import { LockIcon } from '@phosphor-icons/react';
-import { DomainsSection } from '../features/administration/domains-section';
 import { HostedMailboxesSection } from '../features/administration/hosted-mailboxes-section';
 import { QueueSection } from '../features/administration/queue-section';
 import { ServerSection } from '../features/administration/server-section';
+import { DomainsSection } from '../features/domains/domains-section';
 import { SettingsFrame } from '../features/settings/settings-frame';
 import { useMessages } from '../translations';
 
@@ -17,7 +17,7 @@ export function AdministrationPage() {
       {administrator ? (
         <Stack gap="lg">
           <ServerSection />
-          <DomainsSection />
+          <DomainsSection scope="administration" />
           <HostedMailboxesSection />
           <QueueSection />
         </Stack>

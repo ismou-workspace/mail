@@ -17,7 +17,7 @@ export const appRoutes: RouteObject[] = [
         path: MAIL_WEB_PATHS.home,
         Component: MailPage,
         // The reader renders beside the list, so the list keeps its scroll and focus.
-        children: [{ path: MAIL_WEB_PATHS.message, Component: MessagePage }],
+        children: [{ path: MAIL_WEB_PATHS.email, Component: MessagePage }],
       },
       { path: MAIL_WEB_PATHS.mailbox, Component: MailboxPage },
       { path: MAIL_WEB_PATHS.settings, Component: SettingsPage },

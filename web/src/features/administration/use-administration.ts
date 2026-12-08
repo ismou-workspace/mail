@@ -1,26 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   cancelQueueItem,
-  checkDomain,
   checkServer,
-  createDomain,
   createHostedMailbox,
-  deleteDomain,
   deleteHostedMailbox,
-  fetchDomains,
   fetchHostedMailboxes,
   fetchQueue,
   fetchServer,
   retryQueueItem,
-  rotateDomainKey,
   saveServer,
-  updateDomain,
   updateHostedMailbox,
 } from '../../api/mail.api';
 
 const keys = {
   server: ['mail', 'admin', 'server'] as const,
-  domains: ['mail', 'admin', 'domains'] as const,
   hosted: ['mail', 'admin', 'hosted'] as const,
   queue: ['mail', 'admin', 'queue'] as const,
 };
@@ -43,17 +36,6 @@ export const useServer = () =>
   useQuery({ queryKey: keys.server, queryFn: ({ signal }) => fetchServer(signal) });
 export const useSaveServer = () => useAdminChange(saveServer);
 export const useCheckServer = () => useMutation({ mutationFn: checkServer });
-
-export const useDomains = () =>
-  useQuery({ queryKey: keys.domains, queryFn: ({ signal }) => fetchDomains(signal) });
-export const useCreateDomain = () => useAdminChange(createDomain);
-export const useUpdateDomain = () =>
-  useAdminChange(({ id, ...input }: Parameters<typeof updateDomain>[1] & { id: string }) =>
-    updateDomain(id, input),
-  );
-export const useDeleteDomain = () => useAdminChange(deleteDomain);
-export const useCheckDomain = () => useAdminChange(checkDomain);
-export const useRotateDomainKey = () => useAdminChange(rotateDomainKey);
 
 export const useHostedMailboxes = () =>
   useQuery({ queryKey: keys.hosted, queryFn: ({ signal }) => fetchHostedMailboxes(signal) });

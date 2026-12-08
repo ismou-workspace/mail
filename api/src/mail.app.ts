@@ -201,12 +201,16 @@ export async function createMailApp(options: MailAppOptions) {
     onAccountDeleted: async (accountId) => {
       for (const row of mailboxes.owned(accountId)) backends.forget(row.id);
       await mailboxes.deleteOwnedBy(accountId);
+      domains.deleteOwnedBy(accountId);
       preferences.delete(accountId);
     },
   });
   activity ??= platform.activity;
 
   const listenerState = () => listener.state();
+  const hostingReady = () => settings.get().hostname !== null && listenerState().listening;
+  // A domain can be set up once the server has its name (its MX); the listener may come later.
+  const accountDomains = () => settings.get().hostname !== null && settings.get().accountDomains;
   const app = createApiApp({
     publicUrl: config.publicUrl,
     routes: [
@@ -214,7 +218,8 @@ export async function createMailApp(options: MailAppOptions) {
       createAccountRoutes({
         preferences,
         domains,
-        hostingReady: () => settings.get().hostname !== null && listenerState().listening,
+        hostingReady,
+        accountDomains,
         requirePermissions: platform.requirePermissions,
       }),
       createServerRoutes({
@@ -225,7 +230,11 @@ export async function createMailApp(options: MailAppOptions) {
         canConnect: options.canConnect,
         smtpCheck: options.smtpCheck,
       }),
-      createDomainRoutes({ domains, requireAdministrator: platform.requireAdministrator }),
+      createDomainRoutes({
+        domains,
+        accountDomains,
+        requirePermissions: platform.requirePermissions,
+      }),
       createHostedMailboxRoutes({
         mailboxes,
         domains,

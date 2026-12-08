@@ -1,13 +1,13 @@
 import type { ProviderCall, TypeProvider } from '@ismou-workspace/app-server';
 import { appEndpoint, fillPath, type ProviderEntity } from '@ismou-workspace/contracts';
 import {
+  EMAIL_OPERATIONS,
+  EMAIL_TYPE_ID,
+  EmailListParamsSchema,
+  EmailUpdateSchema,
   isEmptyMailSearch,
   MAILBOX_TYPE_ID,
   MailSendRequestSchema,
-  MESSAGE_OPERATIONS,
-  MESSAGE_TYPE_ID,
-  MessageListParamsSchema,
-  MessageUpdateSchema,
   mailSearchOf,
 } from '@ismou-workspace/mail-contracts';
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
@@ -40,7 +40,7 @@ export interface MessageProvidersOptions {
 const contentDisposition = (kind: 'inline' | 'attachment', name: string) =>
   `${kind}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 
-/** The app's messages (hosted mailboxes', linked ones'), provided as `mail.message`. */
+/** The app's messages (hosted mailboxes', linked ones'), provided as `mail.email`. */
 export function createMessageProviders({
   appId,
   appUrl,
@@ -56,7 +56,7 @@ export function createMessageProviders({
       parentId: view.mailboxId,
       url: appEndpoint(
         appUrl,
-        fillPath(MAIL_PAGE_PATHS.message, { providerId: appId, ownerId, messageId: view.id }),
+        fillPath(MAIL_PAGE_PATHS.email, { providerId: appId, ownerId, emailId: view.id }),
       ),
       createdAt: view.createdAt.toISOString(),
       updatedAt: view.updatedAt.toISOString(),
@@ -73,7 +73,7 @@ export function createMessageProviders({
     if (call.within) {
       const reached =
         (call.within.type === MAILBOX_TYPE_ID && call.within.id === row.id) ||
-        (call.within.type === MESSAGE_TYPE_ID && call.within.id === id);
+        (call.within.type === EMAIL_TYPE_ID && call.within.id === id);
       if (!reached) throw new HTTPException(404, { message: 'No such message.' });
     }
     return row;
@@ -98,8 +98,8 @@ export function createMessageProviders({
 
   const provider: TypeProvider = {
     async list(call, params) {
-      const parsed = parseOrRefuse(MessageListParamsSchema, params);
-      if (call.within?.type === MESSAGE_TYPE_ID) {
+      const parsed = parseOrRefuse(EmailListParamsSchema, params);
+      if (call.within?.type === EMAIL_TYPE_ID) {
         const { view } = await readMessage(call, call.within.id).catch(() => ({ view: undefined }));
         return view ? [toEntity(view, call.ownerId)] : [];
       }
@@ -163,7 +163,7 @@ export function createMessageProviders({
         const { draft, files } = await draftOfInput(input);
         return toEntity(await sending().saveDraft(mailbox, draft, files, id), call.ownerId);
       }
-      const change = parseOrRefuse(MessageUpdateSchema, await input.json());
+      const change = parseOrRefuse(EmailUpdateSchema, await input.json());
       if (change.addFolders?.length || change.removeFolders?.length) {
         throw new HTTPException(400, { message: 'A message lies in one folder: move it.' });
       }
@@ -190,7 +190,7 @@ export function createMessageProviders({
     },
 
     operations: {
-      async [MESSAGE_OPERATIONS.body](call, id, request) {
+      async [EMAIL_OPERATIONS.body](call, id, request) {
         requireMethod(request, 'GET');
         const { raw } = await rawOf(call, id);
         return new Response(JSON.stringify(await bodyOf(raw)), {
@@ -198,7 +198,7 @@ export function createMessageProviders({
         });
       },
 
-      async [MESSAGE_OPERATIONS.attachment](call, id, request) {
+      async [EMAIL_OPERATIONS.attachment](call, id, request) {
         requireMethod(request, 'GET');
         const attachmentId = new URL(request.url).searchParams.get('id');
         if (!attachmentId) throw new HTTPException(400, { message: 'Which attachment: `?id=`.' });
@@ -228,7 +228,7 @@ export function createMessageProviders({
         });
       },
 
-      async [MESSAGE_OPERATIONS.raw](call, id, request) {
+      async [EMAIL_OPERATIONS.raw](call, id, request) {
         requireMethod(request, 'GET');
         const { raw } = await rawOf(call, id);
         return new Response(new Uint8Array(raw), {
@@ -242,7 +242,7 @@ export function createMessageProviders({
         });
       },
 
-      async [MESSAGE_OPERATIONS.send](call, id, request) {
+      async [EMAIL_OPERATIONS.send](call, id, request) {
         requireMethod(request, 'POST');
         const mailbox = mailboxOfMessage(call, id);
         const { at } = parseOrRefuse(MailSendRequestSchema, await jsonOf(request));
@@ -254,5 +254,5 @@ export function createMessageProviders({
     },
   };
 
-  return { [MESSAGE_TYPE_ID]: provider };
+  return { [EMAIL_TYPE_ID]: provider };
 }

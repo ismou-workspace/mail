@@ -1,6 +1,6 @@
 # Mail
 
-An app of Ismou. Mailboxes on the platform's own domains (it receives and sends their mail itself, once their DNS records check), mailboxes linked over IMAP and SMTP, and the `mail.mailbox` and `mail.message` entity types, which the Google bridge provides too (Gmail).
+An app of Ismou. Mailboxes on the platform's own domains (it receives and sends their mail itself, once their DNS records check), mailboxes linked over IMAP and SMTP, and the `mail.mailbox` and `mail.email` entity types, which the Google bridge provides too (Gmail).
 
 - `api/`: its server (Hono, `@ismou-workspace/app-server`), which serves the built web client
 - `web/`: its web client (Vite, React, `@ismou-workspace/app-react`, `@ismou-workspace/ui`)

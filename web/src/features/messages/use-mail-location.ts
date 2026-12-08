@@ -13,7 +13,7 @@ const INBOX = 'inbox';
 export function useMailLocation() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
-  const match = useMatch(MAIL_WEB_PATHS.message);
+  const match = useMatch(MAIL_WEB_PATHS.email);
 
   const mailboxKey = params.get(MAIL_WEB_PARAMS.mailbox);
   const folder = params.get(MAIL_WEB_PARAMS.folder) || INBOX;
@@ -22,7 +22,7 @@ export function useMailLocation() {
     ? {
         providerId: match.params.providerId ?? '',
         ownerId: match.params.ownerId ?? '',
-        messageId: match.params.messageId ?? '',
+        messageId: match.params.emailId ?? '',
       }
     : undefined;
 
@@ -44,10 +44,10 @@ export function useMailLocation() {
 
   /** A message open beside the list as it stands. */
   const messageTo = (message: Pick<Entity, 'providerId' | 'ownerId' | 'id'>) =>
-    `${generatePath(MAIL_WEB_PATHS.message, {
+    `${generatePath(MAIL_WEB_PATHS.email, {
       providerId: message.providerId,
       ownerId: message.ownerId,
-      messageId: message.id,
+      emailId: message.id,
     })}${current}`;
 
   return {

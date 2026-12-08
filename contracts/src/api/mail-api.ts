@@ -13,11 +13,14 @@ export const MAIL_API_PATHS = {
   server: '/api/mail/server',
   /** POST → `MailServerChecks`: the server's checks, run now. Administrators. */
   serverChecks: '/api/mail/server/checks',
-  /** GET → `MailDomainList`; POST (`MailDomainCreation`) → `MailDomain`. Administrators. */
+  /**
+   * GET → `MailDomainList`: the account's own domains (administrators: every one). POST
+   * (`MailDomainCreation`) → `MailDomain`: a domain of the account's own, or the platform's.
+   */
   domains: '/api/mail/domains',
-  /** GET, PATCH (`MailDomainChange`) → `MailDomain`; DELETE → 204. Administrators. */
+  /** GET, PATCH (`MailDomainChange`) → `MailDomain`; DELETE → 204. Its owner, administrators. */
   domain: '/api/mail/domains/:domainId',
-  /** POST → `MailDomain`: its DNS records, checked now. Administrators. */
+  /** POST → `MailDomain`: its DNS records, checked now (at most every few seconds). */
   domainCheck: '/api/mail/domains/:domainId/check',
   /** POST → `MailDomain`: a new DKIM key to publish (the old one signs until it is). */
   domainRotateKey: '/api/mail/domains/:domainId/rotate-key',
@@ -43,10 +46,10 @@ export const MAIL_API_PATHS = {
   image: '/api/mail/image',
 } as const;
 
-/** The web client's pages of a mailbox and of a message (each entity's `url`), any provider's. */
+/** The web client's pages of a mailbox and of an email (each entity's `url`), any provider's. */
 export const MAIL_PAGE_PATHS = {
   mailbox: '/mailboxes/:providerId/:ownerId/:mailboxId',
-  message: '/messages/:providerId/:ownerId/:messageId',
+  email: '/emails/:providerId/:ownerId/:emailId',
 } as const;
 
 const HostnameSchema = z
@@ -69,8 +72,10 @@ export const MailCapabilitiesSchema = z.object({
   administrator: z.boolean(),
   /** Mail on the platform's domains works: a host name set and the listener up. */
   hostingReady: z.boolean(),
-  /** Verified domains the account may create an address on itself. */
+  /** Verified domains the account may create an address on itself (its own among them). */
   domains: z.array(z.object({ id: z.string(), name: z.string() })),
+  /** The account may add domains of its own (hosting ready, and administrators allow it). */
+  ownDomains: z.boolean(),
 });
 
 export type MailCapabilities = z.infer<typeof MailCapabilitiesSchema>;
@@ -96,6 +101,8 @@ export const MailServerSettingsSchema = z.object({
   relay: MailRelaySchema.extend({ passwordHint: SecretHintSchema }).nullable(),
   /** Sends over IPv4 only: IPv6 senders without reverse DNS are refused by Gmail. */
   ipv4Only: z.boolean(),
+  /** Every account may add domains of its own, and addresses on them. */
+  accountDomains: z.boolean(),
   /** The port the server receives mail on (the host maps port 25 to it). */
   smtpPort: z.number().int(),
   /** Whether it listens now, and why not. */
@@ -128,6 +135,7 @@ export const MailServerSettingsInputSchema = z.object({
   /** Its password kept when left out. */
   relay: MailRelaySchema.extend({ password: z.string().max(1000).optional() }).nullable(),
   ipv4Only: z.boolean(),
+  accountDomains: z.boolean(),
   smtpPort: z.number().int().min(1).max(65_535),
   maxMessageBytes: z
     .number()
@@ -196,6 +204,8 @@ export type MailDomainStatus = (typeof MAIL_DOMAIN_STATUSES)[number];
 /** Who creates addresses on a domain: administrators only, or every account its own. */
 export const MAIL_ADDRESS_POLICIES = ['administrators', 'everyone'] as const;
 
+export type MailAddressPolicy = (typeof MAIL_ADDRESS_POLICIES)[number];
+
 export const MAIL_DNS_RECORD_KINDS = [
   'mx',
   'spf',
@@ -227,9 +237,24 @@ export const MailDnsRecordSchema = z.object({
 
 export type MailDnsRecord = z.infer<typeof MailDnsRecordSchema>;
 
+/** Where a domain's DNS is managed, as its name servers tell: to set its records there. */
+export const MailDnsHostSchema = z.object({
+  name: z.string(),
+  /** Its page managing DNS records, when it has one page for every domain. */
+  url: z.url().nullable(),
+});
+
+export type MailDnsHost = z.infer<typeof MailDnsHostSchema>;
+
 export const MailDomainSchema = z.object({
   id: z.string(),
   name: z.string(),
+  /** The account it belongs to; `null`: the platform's, its addresses per `addressPolicy`. */
+  ownerId: z.string().nullable(),
+  /** The zone its records go in (`example.co.uk` for `mail.example.co.uk`). */
+  zone: z.string(),
+  /** Where its DNS is managed, when its name servers are known ones. */
+  dnsHost: MailDnsHostSchema.nullable(),
   status: z.enum(MAIL_DOMAIN_STATUSES),
   addressPolicy: z.enum(MAIL_ADDRESS_POLICIES),
   /** The mailbox `postmaster@` and `abuse@` go to (the RFCs require them), or none yet. */
@@ -256,8 +281,14 @@ export type MailDomainList = z.infer<typeof MailDomainListSchema>;
 
 export const MailDomainCreationSchema = z.object({
   name: HostnameSchema,
+  /** The platform's domain rather than the account's own: administrators only. */
+  platform: z.boolean().default(false),
+  /** Who makes addresses on a platform's domain (an account's own: its owner). */
   addressPolicy: z.enum(MAIL_ADDRESS_POLICIES).default('administrators'),
 });
+
+/** Domains an account may have of its own, pending or verified. */
+export const MAIL_MAX_ACCOUNT_DOMAINS = 10;
 
 export type MailDomainCreation = z.input<typeof MailDomainCreationSchema>;
 

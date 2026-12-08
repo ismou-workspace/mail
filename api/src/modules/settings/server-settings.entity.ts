@@ -14,6 +14,8 @@ export const serverSettings = sqliteTable('server_settings', {
   relayUsername: text(),
   relayPassword: text(),
   ipv4Only: integer({ mode: 'boolean' }).notNull(),
+  /** Every account may add domains of its own. */
+  accountDomains: integer({ mode: 'boolean' }).notNull().default(true),
   smtpPort: integer().notNull(),
   maxMessageBytes: integer().notNull(),
   dailyRecipientLimit: integer().notNull(),

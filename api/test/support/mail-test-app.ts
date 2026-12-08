@@ -15,11 +15,11 @@ import {
   type ProviderEntity,
 } from '@ismou-workspace/contracts';
 import {
+  EMAIL_TYPE_ID,
   MAIL_DRAFT_PART,
   MAIL_FILE_PART,
   MAILBOX_TYPE_ID,
   type MailDraftInput,
-  MESSAGE_TYPE_ID,
 } from '@ismou-workspace/mail-contracts';
 import type { MailDomain } from '@ismou-workspace/mail-contracts/api';
 import { createSecretBox, IN_MEMORY_DATABASE } from '@ismou-workspace/server-kit';
@@ -45,8 +45,8 @@ export const DOMAIN = 'example.org';
 export const PROVIDED_MAILBOXES = fillPath(APP_PROTOCOL_PATHS.providedEntities, {
   type: MAILBOX_TYPE_ID,
 });
-export const PROVIDED_MESSAGES = fillPath(APP_PROTOCOL_PATHS.providedEntities, {
-  type: MESSAGE_TYPE_ID,
+export const PROVIDED_EMAILS = fillPath(APP_PROTOCOL_PATHS.providedEntities, {
+  type: EMAIL_TYPE_ID,
 });
 export const providedEntity = (type: string, entityId: string) =>
   fillPath(APP_PROTOCOL_PATHS.providedEntity, { type, entityId });
@@ -117,8 +117,8 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
     { body, ...token }: ProviderCallOptions = { ownerId: ADA },
   ) {
     const type =
-      path.includes(encodeURIComponent(MESSAGE_TYPE_ID)) || path.includes(MESSAGE_TYPE_ID)
-        ? MESSAGE_TYPE_ID
+      path.includes(encodeURIComponent(EMAIL_TYPE_ID)) || path.includes(EMAIL_TYPE_ID)
+        ? EMAIL_TYPE_ID
         : MAILBOX_TYPE_ID;
     const permission =
       token.permission ?? (`${type}:${method === 'GET' ? 'read' : 'write'}` as const);
@@ -153,7 +153,7 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
       permissions: permissions ?? [
         `${MAILBOX_TYPE_ID}:read`,
         `${MAILBOX_TYPE_ID}:write`,
-        `${MESSAGE_TYPE_ID}:read`,
+        `${EMAIL_TYPE_ID}:read`,
       ],
       administrator,
     });
@@ -178,6 +178,7 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
       outbound: current.outbound,
       relay: null,
       ipv4Only: true,
+      accountDomains: true,
       smtpPort: current.smtpPort,
       maxMessageBytes: current.maxMessageBytes,
       dailyRecipientLimit: current.dailyRecipientLimit,
@@ -203,7 +204,10 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
     addressPolicy: 'administrators' | 'everyone' = 'administrators',
   ) {
     if (!mail.services.settings.get().hostname) await configureServer();
-    const created = await mail.services.domains.create({ name, addressPolicy }, ADA);
+    const created = await mail.services.domains.create(
+      { name, addressPolicy, platform: true },
+      ADA,
+    );
     publish(created);
     const checked = await mail.services.domains.check(created.id, ADA);
     expect(checked.status).toBe('verified');
@@ -263,7 +267,7 @@ export async function writeDraft(
 ) {
   const response = await test.provider(
     'POST',
-    `${PROVIDED_MESSAGES}?${ENTITY_PARAMS.parent}=${mailboxId}`,
+    `${PROVIDED_EMAILS}?${ENTITY_PARAMS.parent}=${mailboxId}`,
     {
       ownerId,
       body: draftForm(draft, files),
