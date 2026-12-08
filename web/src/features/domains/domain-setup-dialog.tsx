@@ -39,7 +39,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
-import { useMailDates } from '../messages/use-mail-dates';
+import { useMailDates } from '../emails/use-mail-dates';
 import { AddressDialog } from '../settings/mailbox-dialogs';
 import { DnsRecordsTable } from './dns-record';
 import { isServerRecord, zoneFile } from './dns-zone';

@@ -81,8 +81,8 @@ function get(url: URL, lookup: LookupFunction): Promise<IncomingMessage> {
 }
 
 /**
- * A picture a message shows from elsewhere, fetched by the server so its sender never sees the
- * reader (their address, when they read): from public addresses only (a message can't make the
+ * A picture an email shows from elsewhere, fetched by the server so its sender never sees the
+ * reader (their address, when they read): from public addresses only (an email can't make the
  * server reach its own network), pictures only, 5 MB at most.
  */
 export async function fetchRemoteImage(

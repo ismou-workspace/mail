@@ -371,14 +371,14 @@ function PoliciesForm({ settings }: { settings: MailServerSettings }) {
   const id = useId();
   const { run, save } = useSavePart();
   const [accountDomains, setAccountDomains] = useState(settings.accountDomains);
-  const [maxMegabytes, setMaxMegabytes] = useState(Math.round(settings.maxMessageBytes / MB));
+  const [maxMegabytes, setMaxMegabytes] = useState(Math.round(settings.maxEmailBytes / MB));
   const [dailyLimit, setDailyLimit] = useState(settings.dailyRecipientLimit);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     run({
       accountDomains,
-      maxMessageBytes: maxMegabytes * MB,
+      maxEmailBytes: maxMegabytes * MB,
       dailyRecipientLimit: dailyLimit,
     });
   }

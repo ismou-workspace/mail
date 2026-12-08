@@ -11,6 +11,8 @@ import { mailManifest } from './mail.manifest';
 import { createSystemDnsResolver, type DnsResolver } from './modules/dns/dns-resolver';
 import { createDomainRoutes } from './modules/domains/domain.routes';
 import { createDomainService } from './modules/domains/domain.service';
+import { createEmailRepository } from './modules/emails/email.repository';
+import { createSendingService } from './modules/emails/sending.service';
 import { createImageRoutes } from './modules/images/image.routes';
 import type { fetchRemoteImage } from './modules/images/remote-image';
 import { connectImap, createImapPool, type ImapConnector } from './modules/imap/imap-pool';
@@ -21,8 +23,6 @@ import { startJobs } from './modules/jobs/scheduler';
 import { createLinkRoutes } from './modules/links/link.routes';
 import { createHostedMailboxRoutes } from './modules/mailboxes/hosted-mailbox.routes';
 import { createMailboxService } from './modules/mailboxes/mailbox.service';
-import { createMessageRepository } from './modules/messages/message.repository';
-import { createSendingService } from './modules/messages/sending.service';
 import {
   createOutboundService,
   type OutboundServiceOptions,
@@ -33,15 +33,15 @@ import type { smtpCheck } from './modules/outbound/smtp-client';
 import { createAccountRoutes } from './modules/preferences/account.routes';
 import { createPreferencesService } from './modules/preferences/preferences.service';
 import { createBackends } from './modules/providers/backends';
+import { createEmailProviders } from './modules/providers/email.providers';
 import { createMailboxProviders } from './modules/providers/mailbox.providers';
-import { createMessageProviders } from './modules/providers/message.providers';
 import { createServerRoutes } from './modules/settings/server.routes';
 import type { canConnect, smtpGreeting } from './modules/settings/server-checks';
 import { createServerSettingsService } from './modules/settings/server-settings.service';
-import { createMessageStore, type MessageStore } from './modules/store/message-store';
+import { createEmailStore, type EmailStore } from './modules/store/email-store';
 
 const MINUTE_MS = 60 * 1000;
-/** Messages in the trash or the spam are deleted for good after this long. */
+/** Emails in the trash or the spam are deleted for good after this long. */
 const TRASH_KEEP_MS = 30 * 24 * 60 * MINUTE_MS;
 
 export interface MailAppOptions {
@@ -57,7 +57,7 @@ export interface MailAppOptions {
   /** Outbound HTTP elsewhere: autoconfig files, rspamd (tests). */
   webFetch?: typeof globalThis.fetch;
   dns?: DnsResolver;
-  store?: MessageStore;
+  store?: EmailStore;
   connectImap?: ImapConnector;
   smtp?: SmtpSender;
   smtpCheck?: typeof smtpCheck;
@@ -68,7 +68,7 @@ export interface MailAppOptions {
   fetchImage?: typeof fetchRemoteImage;
   /** Receives mail (port from the settings, or this one: 0 in tests). `false`: doesn't (tests). */
   listen?: boolean | { port: number; host?: string };
-  /** Runs the background jobs (delivery, checks, scheduled messages). Off in tests. */
+  /** Runs the background jobs (delivery, checks, scheduled emails). Off in tests. */
   jobs?: boolean;
   now?: () => Date;
 }
@@ -90,7 +90,7 @@ export function mailPlatformConfig(
 
 /**
  * Composition root of the mail app: its mail server (receiving, sending, the domains' checks),
- * its mailboxes and messages served to the core as a provider, and the rest of its API (the
+ * its mailboxes and emails served to the core as a provider, and the rest of its API (the
  * server's settings, domains, hosted mailboxes, the queue, links, preferences, pictures).
  */
 /**
@@ -107,7 +107,7 @@ export function mailHostOf(publicUrl: string | URL): string | null {
 export async function createMailApp(options: MailAppOptions) {
   const { database, config, secrets, logger, fetch, now } = options;
   const dns = options.dns ?? createSystemDnsResolver();
-  const store = options.store ?? createMessageStore(config.storePath);
+  const store = options.store ?? createEmailStore(config.storePath);
   const imapConnector = options.connectImap ?? connectImap;
 
   const settings = createServerSettingsService({
@@ -117,7 +117,7 @@ export async function createMailApp(options: MailAppOptions) {
     defaultHostname: mailHostOf(config.publicUrl),
   });
   await settings.init();
-  const messages = createMessageRepository(database, store);
+  const emails = createEmailRepository(database, store);
   const pool = createImapPool({ connect: imapConnector, logger });
 
   let activity: CoreActivityClient | undefined = options.activity;
@@ -128,7 +128,7 @@ export async function createMailApp(options: MailAppOptions) {
   const mailboxes = createMailboxService({
     database,
     secrets,
-    messages,
+    emails,
     domains: () => domains,
     activity: reporting,
     onDeleted: (mailboxId) => pool.release(mailboxId),
@@ -145,8 +145,8 @@ export async function createMailApp(options: MailAppOptions) {
     now,
   });
   const preferences = createPreferencesService(database);
-  const backends = createBackends({ messages, mailboxes, pool });
-  const delivery = createDeliveryService({ messages, mailboxes, preferences });
+  const backends = createBackends({ emails, mailboxes, pool });
+  const delivery = createDeliveryService({ emails, mailboxes, preferences });
   const outbound = createOutboundService({
     database,
     store,
@@ -161,7 +161,7 @@ export async function createMailApp(options: MailAppOptions) {
     now,
   });
   const sending = createSendingService({
-    messages,
+    emails,
     mailboxes,
     backends,
     outbound,
@@ -202,11 +202,11 @@ export async function createMailApp(options: MailAppOptions) {
         backends,
         sending: () => sending,
       }),
-      ...createMessageProviders({
+      ...createEmailProviders({
         appId: mailManifest.id,
         appUrl: config.publicUrl,
         mailboxes,
-        messages,
+        emails,
         backends,
         sending: () => sending,
         logger,
@@ -287,7 +287,7 @@ export async function createMailApp(options: MailAppOptions) {
       settings,
       domains,
       mailboxes,
-      messages,
+      emails,
       delivery,
       inbound,
       outbound,
@@ -303,7 +303,7 @@ export async function createMailApp(options: MailAppOptions) {
         stopJobs = startJobs(
           [
             { name: 'deliveries', everyMs: 30_000, run: () => outbound.kick() },
-            { name: 'scheduled messages', everyMs: 30_000, run: () => sending.sendScheduled() },
+            { name: 'scheduled emails', everyMs: 30_000, run: () => sending.sendScheduled() },
             { name: 'domain checks', everyMs: 5 * MINUTE_MS, run: () => domains.checkDue() },
             {
               name: 'cleanup',
@@ -311,7 +311,7 @@ export async function createMailApp(options: MailAppOptions) {
               run: async () => {
                 outbound.purge();
                 const before = new Date((now?.() ?? new Date()).getTime() - TRASH_KEEP_MS);
-                await messages.delete(messages.trashedBefore(before));
+                await emails.delete(emails.trashedBefore(before));
               },
             },
           ],

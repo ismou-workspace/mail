@@ -3,7 +3,7 @@ import { convert } from 'html-to-text';
 import MailComposer from 'nodemailer/lib/mail-composer';
 import type { MailAddress, ParsedMailDraft } from '../mail.type.ts';
 
-/** A file a composed message carries: attached, or a picture its HTML shows (`cid:`). */
+/** A file a composed email carries: attached, or a picture its HTML shows (`cid:`). */
 export interface ComposedAttachment {
   name: string;
   contentType: string;
@@ -12,11 +12,11 @@ export interface ComposedAttachment {
   contentId?: string | null;
 }
 
-export interface ComposeMessageOptions {
+export interface ComposeEmailOptions {
   draft: ParsedMailDraft;
   /** The name the sender goes out with (the mailbox's, or its alias's). */
   fromName: string | null;
-  /** The headers of the message it answers (`draft.replyTo`), read by the provider. */
+  /** The headers of the email it answers (`draft.replyTo`), read by the provider. */
   replyHeaders?: { messageId: string | null; references: readonly string[] } | null;
   attachments?: readonly ComposedAttachment[];
   /** The host its `Message-ID` is made on: the sender's domain, or the mail server's name. */
@@ -26,8 +26,8 @@ export interface ComposeMessageOptions {
   date?: Date;
 }
 
-export interface ComposedMessage {
-  /** The message, as RFC 5322 bytes. */
+export interface ComposedEmail {
+  /** The email, as RFC 5322 bytes. */
   raw: Buffer;
   /** Its `Message-ID`, without angle brackets. */
   messageId: string;
@@ -38,7 +38,7 @@ export interface ComposedMessage {
 const formatAddress = ({ address, name }: MailAddress) => (name ? { address, name } : address);
 const bracketed = (id: string) => `<${id}>`;
 
-/** The text part of an HTML message: what a reader without HTML (or a spam filter) reads. */
+/** The text part of an HTML email: what a reader without HTML (or a spam filter) reads. */
 export function textOfHtml(html: string): string {
   return convert(html, {
     wordwrap: 78,
@@ -50,10 +50,10 @@ export function textOfHtml(html: string): string {
 }
 
 /**
- * Builds a message from a draft: both an HTML and a text part (spam filters frown on HTML
+ * Builds an email from a draft: both an HTML and a text part (spam filters frown on HTML
  * alone), its threading headers when it answers one, and a `Message-ID` on `messageIdHost`.
  */
-export async function composeMessage({
+export async function composeEmail({
   draft,
   fromName,
   replyHeaders,
@@ -61,7 +61,7 @@ export async function composeMessage({
   messageIdHost,
   keepBcc = false,
   date = new Date(),
-}: ComposeMessageOptions): Promise<ComposedMessage> {
+}: ComposeEmailOptions): Promise<ComposedEmail> {
   const messageId = `${randomUUID()}@${messageIdHost}`;
   const references = replyHeaders
     ? [...replyHeaders.references, ...(replyHeaders.messageId ? [replyHeaders.messageId] : [])]

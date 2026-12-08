@@ -23,26 +23,26 @@ export const MAILBOX_OPERATIONS = {
   createFolder: 'create-folder',
   /** POST `MailFolderChange` → `MailFolder`. */
   updateFolder: 'update-folder',
-  /** POST `{ id }` → 204: the folder and what it holds (its messages go to the trash). */
+  /** POST `{ id }` → 204: the folder and what it holds (its emails go to the trash). */
   deleteFolder: 'delete-folder',
   /** POST `{ folder }` (its trash or its spam) → 204: deletes what it holds for good. */
   emptyFolder: 'empty-folder',
-  /** POST `MailBulkChange` → `MailBulkResult`: one change to many of its messages. */
+  /** POST `MailBulkChange` → `MailBulkResult`: one change to many of its emails. */
   bulk: 'bulk',
   /**
    * POST multipart (`MAIL_DRAFT_PART`: a `MailDraftInput` as JSON; `MAIL_FILE_PART`: files) →
-   * `MailSendResult`: writes and sends a message at once.
+   * `MailSendResult`: writes and sends an email at once.
    */
   send: 'send',
 } as const;
 
-/** The message's own operations. */
+/** The email's own operations. */
 export const EMAIL_OPERATIONS = {
   /** GET → `MailBody`: its HTML (never sanitized: the reader does) and text. */
   body: 'body',
   /** GET `?id=<attachment id>` → the attachment's bytes (`inline` for an inline picture). */
   attachment: 'attachment',
-  /** GET → the message as received or sent (`message/rfc822`, an `.eml` download). */
+  /** GET → the email as received or sent (`message/rfc822`, an `.eml` download). */
   raw: 'raw',
   /** POST `MailSendRequest` → `MailSendResult`: sends a draft (now, or at `at`). */
   send: 'send',
@@ -52,19 +52,19 @@ export const EMAIL_OPERATIONS = {
 export const MAIL_DRAFT_PART = 'draft';
 export const MAIL_FILE_PART = 'files';
 
-/** The largest message a provider takes or sends, attachments included (encoded). */
-export const MAIL_MAX_MESSAGE_BYTES = 35 * 1024 * 1024;
-/** A list answers at most this many messages; `MAIL_LIST_DEFAULT` when `limit` says nothing. */
+/** The largest email a provider takes or sends, attachments included (encoded). */
+export const MAIL_MAX_EMAIL_BYTES = 35 * 1024 * 1024;
+/** A list answers at most this many emails; `MAIL_LIST_DEFAULT` when `limit` says nothing. */
 export const MAIL_LIST_MAX = 100;
 export const MAIL_LIST_DEFAULT = 50;
-/** At most this many messages in one `bulk` change. */
+/** At most this many emails in one `bulk` change. */
 export const MAIL_BULK_MAX = 500;
-/** At most this many recipients (to, cc and bcc together) in one message. */
+/** At most this many recipients (to, cc and bcc together) in one email. */
 export const MAIL_RECIPIENTS_MAX = 100;
 
 // Shared pieces ----------------------------------------------------------------------------------
 
-/** Someone a message comes from or goes to: their address, and the name shown with it. */
+/** Someone an email comes from or goes to: their address, and the name shown with it. */
 export const MailAddressSchema = z.object({
   address: z.string(),
   name: z.string().nullable(),
@@ -94,17 +94,17 @@ export type MailboxSource = (typeof MAILBOX_SOURCES)[number];
 
 /** What the mailbox's provider can do: the web client offers only that. */
 export const MailboxCapabilitiesSchema = z.object({
-  /** A message may lie in several folders at once (Gmail's labels); otherwise in one. */
+  /** An email may lie in several folders at once (Gmail's labels); otherwise in one. */
   labels: z.boolean(),
   /** Folders may be created, renamed and deleted. */
   manageFolders: z.boolean(),
-  /** Messages in the trash may be deleted for good (and the trash emptied). */
+  /** Emails in the trash may be deleted for good (and the trash emptied). */
   deleteForever: z.boolean(),
-  /** Messages may be sent from it (a mailbox whose domain stopped being verified may not). */
+  /** Emails may be sent from it (a mailbox whose domain stopped being verified may not). */
   send: z.boolean(),
   /** A draft may be sent later (`MailSendRequest.at`). */
   scheduledSend: z.boolean(),
-  /** Lists understand `thread` (a conversation's messages). */
+  /** Lists understand `thread` (a conversation's emails). */
   threads: z.boolean(),
 });
 
@@ -120,16 +120,16 @@ export const MailboxStatusSchema = z.object({
 export const MailboxSchema = z.object({
   /** Its address: what it receives at, and sends from by default. */
   address: z.string(),
-  /** The name its messages go out with ("Ada Lovelace", "Support"). */
+  /** The name its emails go out with ("Ada Lovelace", "Support"). */
   name: z.string().nullable(),
   source: z.enum(MAILBOX_SOURCES),
   /** Other addresses it may send from (aliases, Gmail's "send as"). */
   aliases: z.array(MailAddressSchema).default([]),
-  /** Added to the messages it sends (HTML), or `null`. */
+  /** Added to the emails it sends (HTML), or `null`. */
   signature: z.string().nullable().default(null),
   capabilities: MailboxCapabilitiesSchema,
   status: MailboxStatusSchema,
-  /** Messages unread in its inbox, when the provider knows cheaply; otherwise `null`. */
+  /** Emails unread in its inbox, when the provider knows cheaply; otherwise `null`. */
   unread: z.number().int().nonnegative().nullable().default(null),
   /** What it stores and may store, in bytes, when it has a limit it knows. */
   quota: z
@@ -202,7 +202,7 @@ export const MailEmptyFolderSchema = z.object({ folder: z.string().min(1) });
 // mail.email -------------------------------------------------------------------------------------
 
 export const MailAttachmentSchema = z.object({
-  /** The provider's own id for it, within the message (`EMAIL_OPERATIONS.attachment`). */
+  /** The provider's own id for it, within the email (`EMAIL_OPERATIONS.attachment`). */
   id: z.string(),
   name: z.string(),
   contentType: z.string(),
@@ -277,7 +277,7 @@ export const EmailSchema = z.object({
 
 export type Email = z.infer<typeof EmailSchema>;
 
-/** A message's content, for the reader to show: its HTML is the sender's, untouched. */
+/** An email's content, for the reader to show: its HTML is the sender's, untouched. */
 export const MailBodySchema = z.object({
   html: z.string().nullable(),
   text: z.string().nullable(),
@@ -297,13 +297,13 @@ export const MailDraftInputSchema = z.object({
   bcc: z.array(MailAddressInputSchema).max(MAIL_RECIPIENTS_MAX).default([]),
   subject: z.string().max(1000).default(''),
   /** The content as HTML (the composer's); its text part is made from it. */
-  html: z.string().max(MAIL_MAX_MESSAGE_BYTES).default(''),
-  /** The message (an id of the same mailbox) it answers: its headers thread the reply. */
+  html: z.string().max(MAIL_MAX_EMAIL_BYTES).default(''),
+  /** The email (an id of the same mailbox) it answers: its headers thread the reply. */
   replyTo: z.string().nullable().default(null),
-  /** The message (an id of the same mailbox) it forwards: its attachments may be kept. */
+  /** The email (an id of the same mailbox) it forwards: its attachments may be kept. */
   forwardOf: z.string().nullable().default(null),
   /**
-   * Attachments it already holds that it keeps (a draft's own, or the forwarded message's):
+   * Attachments it already holds that it keeps (a draft's own, or the forwarded email's):
    * their ids. The new ones come as `MAIL_FILE_PART` files.
    */
   keepAttachments: z.array(z.string()).max(100).default([]),
@@ -313,7 +313,7 @@ export type MailDraftInput = z.input<typeof MailDraftInputSchema>;
 export type ParsedMailDraft = z.output<typeof MailDraftInputSchema>;
 
 /**
- * A change to a message (`update`): its flags, and the folders it lies in. `folder` moves it
+ * A change to an email (`update`): its flags, and the folders it lies in. `folder` moves it
  * (out of every other); `addFolders` and `removeFolders` label it (mailboxes with `labels`).
  */
 export const EmailUpdateSchema = z.object({
@@ -326,7 +326,7 @@ export const EmailUpdateSchema = z.object({
 
 export type EmailUpdate = z.input<typeof EmailUpdateSchema>;
 
-/** The changes `bulk` makes to many messages of one mailbox. */
+/** The changes `bulk` makes to many emails of one mailbox. */
 export const MAIL_BULK_ACTIONS = [
   'read',
   'unread',
@@ -368,7 +368,7 @@ export const MailSendRequestSchema = z.object({
 export type MailSendRequest = z.input<typeof MailSendRequestSchema>;
 
 export const MailSendResultSchema = z.object({
-  /** The message sent (in the mailbox's sent folder), or the draft scheduled. */
+  /** The email sent (in the mailbox's sent folder), or the draft scheduled. */
   id: z.string(),
   /** `sent`: on its way (accepted, or queued for delivery); `scheduled`: waits for `at`. */
   state: z.enum(['sent', 'scheduled']),
@@ -376,15 +376,15 @@ export const MailSendResultSchema = z.object({
 
 export type MailSendResult = z.infer<typeof MailSendResultSchema>;
 
-/** What a list of messages takes (every parameter optional). */
+/** What a list of emails takes (every parameter optional). */
 export const EMAIL_LIST_PARAMS = {
-  /** A mailbox id: its messages only. */
+  /** A mailbox id: its emails only. */
   mailbox: 'mailbox',
   /** A folder id, or a role (`inbox`): within every mailbox listed, the folder playing it. */
   folder: 'folder',
   /** Words and operators (`mailSearchOf`). */
   search: 'search',
-  /** A conversation's messages (`threadId`), in every folder but the trash and the spam. */
+  /** A conversation's emails (`threadId`), in every folder but the trash and the spam. */
   thread: 'thread',
   /** Those dated strictly before (an ISO instant): the next page of a list by date. */
   before: 'before',
@@ -543,11 +543,11 @@ export const emailType = defineEntityType({
       },
       operations: {
         list: 'List emails',
-        read: 'View a email',
+        read: 'View an email',
         create: 'Write drafts',
         update: 'Mark, move and edit emails',
         delete: 'Delete emails for good',
-        body: 'Read a email',
+        body: 'Read an email',
         attachment: 'Open attachments',
         raw: 'Download emails',
         send: 'Send drafts',

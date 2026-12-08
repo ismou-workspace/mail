@@ -8,7 +8,7 @@
 
 /** A search, read: what every part of it asks. Words are matched in any order. */
 export interface MailSearch {
-  /** Words (or quoted phrases) the message holds anywhere. */
+  /** Words (or quoted phrases) the email holds anywhere. */
   words: string[];
   /** Words it must not hold (`-word`). */
   excluded: string[];

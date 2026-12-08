@@ -33,27 +33,22 @@ import { useMessages } from '../../translations';
 import { draftCompose, forwardCompose, type QuoteTexts, replyCompose } from '../composer/compose';
 import { useComposer } from '../composer/composer-provider';
 import { displayName, formatRecipients } from '../composer/recipients';
+import { mailboxOfEmail, useEmailActions } from '../emails/use-email-actions';
+import { attachmentUrl, type EmailRef, useEmail, useEmailBody } from '../emails/use-emails';
+import { useFileSize, useMailDates } from '../emails/use-mail-dates';
+import { useMailLocation } from '../emails/use-mail-location';
 import { providerOf, useMailboxes } from '../mailboxes/use-mailboxes';
-import { useFileSize, useMailDates } from '../messages/use-mail-dates';
-import { useMailLocation } from '../messages/use-mail-location';
-import { mailboxOfMessage, useMessageActions } from '../messages/use-message-actions';
-import {
-  attachmentUrl,
-  type MessageRef,
-  useMessage,
-  useMessageBody,
-} from '../messages/use-messages';
 import { senderListed, usePreferences, useSavePreferences } from '../settings/use-preferences';
-import { MessageFrame } from './message-frame';
-import { prepareHtml, textDocument } from './message-html';
+import { EmailFrame } from './email-frame';
+import { prepareHtml, textDocument } from './email-html';
 
-/** A link people may follow to leave a list: on the web, or a message to send. */
+/** A link people may follow to leave a list: on the web, or an email to send. */
 function unsubscribeHref(value: string | null): string | null {
   return value && /^(https:|mailto:)/i.test(value) ? value : null;
 }
 
-/** One message, in the panel beside the list: who wrote it, to whom, its content and its files. */
-export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
+/** One email, in the panel beside the list: who wrote it, to whom, its content and its files. */
+export function EmailReader({ emailRef }: { emailRef: EmailRef }) {
   const t = useMessages();
   const location = useMailLocation();
   const dates = useMailDates();
@@ -62,16 +57,16 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
   const mailboxes = useMailboxes();
   const can = useEntityAbility();
   const mailboxType = useEntityTypes()?.get(MAILBOX_TYPE_ID);
-  const actions = useMessageActions();
+  const actions = useEmailActions();
   const { preferences } = usePreferences();
   const savePreferences = useSavePreferences();
-  const message = useMessage(messageRef);
-  const body = useMessageBody(message.data);
+  const email = useEmail(emailRef);
+  const body = useEmailBody(email.data);
   const [showRemote, setShowRemote] = useState(false);
   const markedSeen = useRef(false);
 
-  const entity = message.data;
-  const mailbox = entity && mailboxOfMessage(mailboxes.data?.entities, entity);
+  const entity = email.data;
+  const mailbox = entity && mailboxOfEmail(mailboxes.data?.entities, entity);
   const context = entity ? actions.contextOf(entity) : undefined;
 
   // Opened, it is read: once, and only where the account may mark it.
@@ -81,7 +76,7 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
     actions.markSeen(entity, true);
   }, [entity, context?.writable, actions]);
 
-  if (message.isError) {
+  if (email.isError) {
     return (
       <EmptyState
         variant="plain"
@@ -89,7 +84,7 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
         title={t.reader.gone}
         description={t.reader.goneHint}
         action={
-          <Button variant="outline" size="sm" onClick={location.closeMessage}>
+          <Button variant="outline" size="sm" onClick={location.closeEmail}>
             {t.reader.close}
           </Button>
         }
@@ -131,7 +126,7 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
   const document = prepared?.html ?? (body.data ? textDocument(body.data.text ?? '', origin) : '');
 
   const quoteTexts: QuoteTexts = { ...t.quote, formatDate: dates.full };
-  const source = mailbox && { mailbox, message: entity, body: body.data, texts: quoteTexts };
+  const source = mailbox && { mailbox, email: entity, body: body.data, texts: quoteTexts };
   const unverified =
     data.authentication !== null &&
     (data.authentication.dmarc === 'fail' ||
@@ -154,7 +149,7 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
                     size="icon-sm"
                     aria-label={t.reader.close}
                     title={t.reader.close}
-                    onClick={location.closeMessage}
+                    onClick={location.closeEmail}
                   >
                     <XIcon />
                   </Button>
@@ -229,7 +224,7 @@ export function MessageReader({ messageRef }: { messageRef: MessageRef }) {
           )}
           <ErrorAlert title={t.reader.bodyFailed} error={body.error} />
           {body.data ? (
-            <MessageFrame html={document} title={subject} />
+            <EmailFrame html={document} title={subject} />
           ) : (
             !body.isError && <RowListSkeleton label={t.reader.loading} rows={3} />
           )}

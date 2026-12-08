@@ -1,6 +1,6 @@
 # @ismou-workspace/mail-contracts
 
-The `mail.mailbox` and `mail.email` entity types of Ismou's Mail app, the DTOs of its API (`./api`), and the composing of messages (`./mime`, server-side: `composeMessage`).
+The `mail.mailbox` and `mail.email` entity types of Ismou's Mail app, the DTOs of its API (`./api`), and the composing of emails (`./mime`, server-side: `composeEmail`).
 
 Published by the [mail](https://github.com/ismou-workspace/mail) app for the apps that use its entities: apps never know each other, the entities come through the core, and these types describe them.
 

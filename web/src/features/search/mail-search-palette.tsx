@@ -8,15 +8,15 @@ import { useNavigate } from 'react-router';
 import { useDebounce } from 'use-debounce';
 import { useMessages } from '../../translations';
 import { displayName } from '../composer/recipients';
-import { useMailDates } from '../messages/use-mail-dates';
-import { useMailLocation } from '../messages/use-mail-location';
+import { useMailDates } from '../emails/use-mail-dates';
+import { useMailLocation } from '../emails/use-mail-location';
 
 const SEARCH_DEBOUNCE_MS = 250;
 const RESULTS = 8;
 
 /**
- * The search across the mail, in the sidebar (⌘K / Ctrl K): the messages of every mailbox
- * matching the query. A message opens beside the list; "See all results" lists them all.
+ * The search across the mail, in the sidebar (⌘K / Ctrl K): the emails of every mailbox
+ * matching the query. An email opens beside the list; "See all results" lists them all.
  */
 export function MailSearchPalette() {
   const t = useMessages().search;
@@ -43,25 +43,25 @@ export function MailSearchPalette() {
     placeholderData: keepPreviousData,
   });
 
-  const messages = settled
+  const emails = settled
     ? [...(results.data?.entities ?? [])]
         .sort((a, b) => b.data.date.localeCompare(a.data.date))
         .slice(0, RESULTS)
     : [];
   const groups: SearchPaletteGroup[] = [
     {
-      id: 'messages',
-      label: t.messages,
-      items: messages.map((message) => ({
-        id: entityKey(message),
-        title: message.data.subject || t.noSubject,
+      id: 'emails',
+      label: t.emails,
+      items: emails.map((email) => ({
+        id: entityKey(email),
+        title: email.data.subject || t.noSubject,
         media: (
           <IconMark>
             <EnvelopeSimpleIcon />
           </IconMark>
         ),
-        details: [displayName(message.data.from), dates.short(message.data.date)],
-        onSelect: () => navigate(location.messageTo(message)),
+        details: [displayName(email.data.from), dates.short(email.data.date)],
+        onSelect: () => navigate(location.emailTo(email)),
       })),
     },
   ];

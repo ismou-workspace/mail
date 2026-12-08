@@ -28,7 +28,7 @@ import { openMailDatabase } from '../../src/database/mail-database';
 import { createMailApp, type MailAppOptions, mailPlatformConfig } from '../../src/mail.app';
 import { loadMailConfig } from '../../src/mail.config';
 import type { SmtpTarget } from '../../src/modules/outbound/smtp-client';
-import { createMemoryMessageStore } from '../../src/modules/store/message-store';
+import { createMemoryEmailStore } from '../../src/modules/store/email-store';
 import { createFakeDns } from './fake-dns';
 
 export const PUBLIC_URL = 'http://localhost:4700';
@@ -72,7 +72,7 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
   });
   const config = loadMailConfig({ PUBLIC_URL, CORE_URL, WEB_ROOT: 'missing-web-build' });
   const dns = createFakeDns();
-  const store = createMemoryMessageStore();
+  const store = createMemoryEmailStore();
   const activities: ActivityReport[] = [];
   const activity: CoreActivityClient = {
     record: async (report) => {

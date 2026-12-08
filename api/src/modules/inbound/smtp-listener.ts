@@ -30,7 +30,7 @@ export interface SmtpListenerOptions {
 /**
  * The server other servers deliver to (port 25, mapped by the host to the settings' port):
  * STARTTLS with the server's certificate, no AUTH (people send through the app), recipients
- * checked as they come, messages checked and filed as a whole. Restarts when its settings change.
+ * checked as they come, emails checked and filed as a whole. Restarts when its settings change.
  */
 export function createSmtpListener({ settings, inbound, logger, port, host }: SmtpListenerOptions) {
   let server: SMTPServer | undefined;
@@ -45,7 +45,7 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
     JSON.stringify([
       current.smtpPort,
       current.hostname,
-      current.maxMessageBytes,
+      current.maxEmailBytes,
       current.certificate.certificate,
     ]);
 
@@ -53,7 +53,7 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
     return new SMTPServer({
       name: settings.hostname(),
       banner: SMTP_BANNER,
-      size: current.maxMessageBytes,
+      size: current.maxEmailBytes,
       disabledCommands: ['AUTH'],
       authOptional: true,
       key: current.certificate.key,
@@ -80,8 +80,8 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
         const size = Number(
           address.args && typeof address.args.SIZE === 'string' ? address.args.SIZE : 0,
         );
-        if (size > settings.get().maxMessageBytes) {
-          callback(refusal({ code: 552, message: '5.3.4 The message is too large.' }));
+        if (size > settings.get().maxEmailBytes) {
+          callback(refusal({ code: 552, message: '5.3.4 The email is too large.' }));
           return;
         }
         callback();
@@ -114,7 +114,7 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
         stream.on('error', (error) => callback(error));
         stream.on('end', () => {
           if (stream.sizeExceeded) {
-            callback(refusal({ code: 552, message: '5.3.4 The message is too large.' }));
+            callback(refusal({ code: 552, message: '5.3.4 The email is too large.' }));
             return;
           }
           const mailFrom = session.envelope.mailFrom;
@@ -131,7 +131,7 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
             .then(
               (refused) => callback(refused ? refusal(refused) : null, 'Queued'),
               (error: unknown) => {
-                logger?.error({ err: error }, 'Could not receive a message');
+                logger?.error({ err: error }, 'Could not receive an email');
                 callback(refusal({ code: 451, message: '4.3.0 Try again later.' }));
               },
             );

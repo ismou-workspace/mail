@@ -143,7 +143,7 @@ describe('hosted mailboxes, as a provider', () => {
     );
     expect(await attachment.text()).toBe('notes');
     expect(test.sent).toHaveLength(0);
-    expect(test.activities.some(({ action }) => action === 'mail:message-sent')).toBe(true);
+    expect(test.activities.some(({ action }) => action === 'mail:email-sent')).toBe(true);
   });
 
   it('queue what goes elsewhere: signed, without its Bcc, to each domain’s servers', async () => {
@@ -285,7 +285,7 @@ describe('hosted mailboxes, as a provider', () => {
   });
 });
 
-describe('hosted messages', () => {
+describe('hosted emails', () => {
   async function inboxOfGrace(subjects: string[]) {
     const { test, ada, grace } = await twoMailboxes();
     for (const subject of subjects) {
@@ -365,7 +365,7 @@ describe('hosted messages', () => {
     expect(await list(test, GRACE, `mailbox=${grace.id}&folder=trash`)).toHaveLength(0);
   });
 
-  it('keep drafts and sent messages in their folder: a draft is deleted, not trashed', async () => {
+  it('keep drafts and sent emails in their folder: a draft is deleted, not trashed', async () => {
     const { test, ada, grace } = await twoMailboxes();
     const bulk = (body: unknown) =>
       json<MailBulkResult>(

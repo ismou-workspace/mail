@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import MailComposer from 'nodemailer/lib/mail-composer';
-import { headerText } from '../messages/raw-headers';
+import { headerText } from '../emails/raw-headers';
 
 export interface DeliveryNoticeOptions {
   kind: 'failed' | 'delayed';
@@ -12,8 +12,8 @@ export interface DeliveryNoticeOptions {
 }
 
 /**
- * What the server tells a sender of a message that could not be delivered, or not yet: a
- * delivery status notification (RFC 3464), quoting the message's header.
+ * What the server tells a sender of an email that could not be delivered, or not yet: a
+ * delivery status notification (RFC 3464), quoting the email's header.
  */
 export async function deliveryNotice({
   kind,
@@ -28,8 +28,8 @@ export async function deliveryNotice({
     ({ address, error }) => `  ${address}${error ? `\n    ${error.replace(/\s+/g, ' ')}` : ''}`,
   );
   const text = failed
-    ? `Your message could not be delivered to:\n\n${lines.join('\n')}\n\nNo further attempts will be made.\n`
-    : `Your message has not been delivered yet to:\n\n${lines.join('\n')}\n\nThe server keeps trying for up to five days, and will tell you if it gives up.\n`;
+    ? `Your email could not be delivered to:\n\n${lines.join('\n')}\n\nNo further attempts will be made.\n`
+    : `Your email has not been delivered yet to:\n\n${lines.join('\n')}\n\nThe server keeps trying for up to five days, and will tell you if it gives up.\n`;
   const status = recipients
     .map(
       ({ address, error }) =>
@@ -52,7 +52,7 @@ export async function deliveryNotice({
       {
         contentType: 'text/rfc822-headers',
         content: headerText(original),
-        filename: 'message-headers.txt',
+        filename: 'email-headers.txt',
       },
     ],
   });

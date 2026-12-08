@@ -24,6 +24,7 @@ import { useState } from 'react';
 import { Link, useMatch } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
+import { useMailLocation } from '../emails/use-mail-location';
 import { DeleteFolderDialog, FolderDialog } from '../mailboxes/folder-dialogs';
 import { folderCount, folderIcon, sortFolders, useFolderName } from '../mailboxes/folders';
 import {
@@ -33,7 +34,6 @@ import {
   useMailboxAbility,
   useMailboxes,
 } from '../mailboxes/use-mailboxes';
-import { useMailLocation } from '../messages/use-mail-location';
 
 type FolderAction = { kind: 'create' } | { kind: 'rename' | 'delete'; folder: MailFolder };
 

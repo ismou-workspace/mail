@@ -3,7 +3,7 @@ import { z } from 'zod';
 /*
  * The mail app's own API: what isn't an entity. Its server (the mail server, the domains, the
  * accounts' links to outside mailboxes, their preferences) and the administration of the
- * mailboxes it hosts. Mailboxes and messages themselves are entities, through the core.
+ * mailboxes it hosts. Mailboxes and emails themselves are entities, through the core.
  */
 
 export const MAIL_API_PATHS = {
@@ -42,7 +42,7 @@ export const MAIL_API_PATHS = {
   linkTest: '/api/mail/links/test',
   /** GET, PUT (`MailPreferencesInput`) → `MailPreferences`: the signed-in account's. */
   preferences: '/api/mail/preferences',
-  /** GET `?url=` → a remote picture of a message, fetched by the server (the reader's IP hidden). */
+  /** GET `?url=` → a remote picture of an email, fetched by the server (the reader's IP hidden). */
   image: '/api/mail/image',
 } as const;
 
@@ -111,7 +111,7 @@ export const MailServerSettingsSchema = z.object({
   /** Whether it listens now, and why not. */
   listening: z.boolean(),
   listenError: z.string().nullable(),
-  maxMessageBytes: z.number().int(),
+  maxEmailBytes: z.number().int(),
   /** Recipients each mailbox may send to a day (a stolen account sends no flood). */
   dailyRecipientLimit: z.number().int(),
   /** Spamhaus refuses public resolvers: a DQS key lets the blocklist checks ask it. */
@@ -135,7 +135,7 @@ export const MailServerSettingsInputSchema = z.object({
     .nullable()
     .optional(),
   accountDomains: z.boolean().optional(),
-  maxMessageBytes: z
+  maxEmailBytes: z
     .number()
     .int()
     .min(1024 * 1024)
@@ -428,7 +428,7 @@ export type MailLinkTest = z.infer<typeof MailLinkTestSchema>;
 
 // Preferences -------------------------------------------------------------------------------------
 
-/** Seconds a sent message waits, undoable, before it goes. */
+/** Seconds a sent email waits, undoable, before it goes. */
 export const MAIL_UNDO_SEND_SECONDS = [0, 5, 10, 20, 30] as const;
 
 export const MailPreferencesSchema = z.object({

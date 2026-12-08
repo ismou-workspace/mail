@@ -1,8 +1,8 @@
 import type { MailAuthentication } from '@ismou-workspace/mail-contracts';
 import { HTTPException } from 'hono/http-exception';
+import type { EmailRepository } from '../emails/email.repository';
+import { summarize } from '../emails/email-parsing';
 import type { MailboxRow, MailboxService } from '../mailboxes/mailbox.service';
-import type { MessageRepository } from '../messages/message.repository';
-import { summarize } from '../messages/message-parsing';
 import { type PreferencesService, senderMatches } from '../preferences/preferences.service';
 
 export interface Delivery {
@@ -25,11 +25,11 @@ export const hasRoomFor = (mailbox: MailboxRow, bytes: number) =>
  * for a sender its owner blocked). One copy each, its words indexed.
  */
 export function createDeliveryService({
-  messages,
+  emails,
   mailboxes,
   preferences,
 }: {
-  messages: MessageRepository;
+  emails: EmailRepository;
   mailboxes: MailboxService;
   preferences: PreferencesService;
 }) {
@@ -49,17 +49,17 @@ export function createDeliveryService({
           summary.from !== null &&
           senderMatches(summary.from.address, preferences.get(mailbox.ownerId).blockedSenders);
         const folder =
-          messages.folderByRole(mailbox.id, spam || blocked ? 'spam' : 'inbox') ??
-          messages.folderByRole(mailbox.id, 'inbox');
+          emails.folderByRole(mailbox.id, spam || blocked ? 'spam' : 'inbox') ??
+          emails.folderByRole(mailbox.id, 'inbox');
         if (!folder) continue;
-        const row = await messages.insert({
+        const row = await emails.insert({
           mailboxId: mailbox.id,
           folderId: folder.id,
           raw,
           summary,
           receivedAt,
         });
-        if (spam || blocked) messages.update(row.id, { trashedAt: new Date() });
+        if (spam || blocked) emails.update(row.id, { trashedAt: new Date() });
         ids.push(row.id);
       }
       return ids;

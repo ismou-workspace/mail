@@ -27,11 +27,11 @@ export const folders = sqliteTable(
 );
 
 /**
- * The messages the app keeps, as read from their bytes (which lie in the store): what lists
- * show and filter on. A message lies in one folder.
+ * The emails the app keeps, as read from their bytes (which lie in the store): what lists
+ * show and filter on. An email lies in one folder.
  */
-export const messages = sqliteTable(
-  'messages',
+export const emails = sqliteTable(
+  'emails',
   {
     id: text().primaryKey(),
     mailboxId: text()
@@ -65,8 +65,8 @@ export const messages = sqliteTable(
     /** The account that scheduled it (its sender): set with `scheduledAt`. */
     scheduledBy: text(),
     unsubscribe: text(),
-    /** A draft's links: the message it answers, the one it forwards. */
-    replyToMessage: text(),
+    /** A draft's links: the email it answers, the one it forwards. */
+    replyToEmail: text(),
     forwardOf: text(),
     /** When it went to the trash or the spam: deleted for good 30 days later. */
     trashedAt: integer({ mode: 'timestamp_ms' }),
@@ -74,11 +74,11 @@ export const messages = sqliteTable(
     updatedAt: integer({ mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [
-    index('messages_folder_date_index').on(table.mailboxId, table.folderId, table.date),
-    index('messages_mailbox_date_index').on(table.mailboxId, table.date),
-    index('messages_thread_index').on(table.mailboxId, table.threadId),
-    index('messages_message_id_index').on(table.mailboxId, table.messageId),
-    index('messages_scheduled_index').on(table.scheduledAt),
-    index('messages_trashed_index').on(table.trashedAt),
+    index('emails_folder_date_index').on(table.mailboxId, table.folderId, table.date),
+    index('emails_mailbox_date_index').on(table.mailboxId, table.date),
+    index('emails_thread_index').on(table.mailboxId, table.threadId),
+    index('emails_message_id_index').on(table.mailboxId, table.messageId),
+    index('emails_scheduled_index').on(table.scheduledAt),
+    index('emails_trashed_index').on(table.trashedAt),
   ],
 );

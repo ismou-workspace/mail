@@ -17,7 +17,7 @@ export const serverSettings = sqliteTable('server_settings', {
   /** Every account may add domains of its own. */
   accountDomains: integer({ mode: 'boolean' }).notNull().default(true),
   smtpPort: integer().notNull(),
-  maxMessageBytes: integer().notNull(),
+  maxEmailBytes: integer().notNull(),
   dailyRecipientLimit: integer().notNull(),
   blocklists: text({ mode: 'json' }).$type<string[]>().notNull(),
   spamhausKey: text(),

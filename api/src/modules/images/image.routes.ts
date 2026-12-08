@@ -6,7 +6,7 @@ import { Hono } from 'hono';
 import { HTTPException } from 'hono/http-exception';
 import { fetchRemoteImage, RemoteImageError } from './remote-image';
 
-/** The remote pictures of messages, fetched for the reader by the server. */
+/** The remote pictures of emails, fetched for the reader by the server. */
 export function createImageRoutes({
   requirePermissions,
   fetchImage = fetchRemoteImage,

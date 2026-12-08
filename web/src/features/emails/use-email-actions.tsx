@@ -40,24 +40,24 @@ import {
   type EmailEntity,
   rawUrl,
   useBulkChange,
-  useDeleteMessage,
-  useUpdateMessage,
-} from './use-messages';
+  useDeleteEmail,
+  useUpdateEmail,
+} from './use-emails';
 
-/** The mailbox a message lies in, among the account's. */
-export function mailboxOfMessage(
+/** The mailbox an email lies in, among the account's. */
+export function mailboxOfEmail(
   mailboxes: readonly MailboxEntity[] | undefined,
-  message: Pick<EmailEntity, 'providerId' | 'ownerId' | 'data'>,
+  email: Pick<EmailEntity, 'providerId' | 'ownerId' | 'data'>,
 ): MailboxEntity | undefined {
   return mailboxes?.find(
     (mailbox) =>
-      mailbox.providerId === message.providerId &&
-      mailbox.ownerId === message.ownerId &&
-      mailbox.id === message.data.mailboxId,
+      mailbox.providerId === email.providerId &&
+      mailbox.ownerId === email.ownerId &&
+      mailbox.id === email.data.mailboxId,
   );
 }
 
-/** Folders messages stay in: a draft until it is sent, what was sent. Nothing moves in or out. */
+/** Folders emails stay in: a draft until it is sent, what was sent. Nothing moves in or out. */
 export const FIXED_ROLES: readonly MailFolderRole[] = ['drafts', 'sent'];
 
 /** The folders of every mailbox, by mailbox (`entityKey`). */
@@ -84,10 +84,10 @@ export function useAllFolders(mailboxes: readonly MailboxEntity[] | undefined) {
 }
 
 /**
- * What can be done to messages, by what their mailbox's provider and the account's permissions
+ * What can be done to emails, by what their mailbox's provider and the account's permissions
  * allow: mark, flag, file, trash, delete for good, download.
  */
-export function useMessageActions() {
+export function useEmailActions() {
   const t = useMessages().actions;
   const folderName = useFolderName();
   const mailboxes = useMailboxes();
@@ -96,82 +96,81 @@ export function useMessageActions() {
   const types = useEntityTypes();
   const emailType = types?.get(EMAIL_TYPE_ID);
   const mailboxType = types?.get(MAILBOX_TYPE_ID);
-  const update = useUpdateMessage();
+  const update = useUpdateEmail();
   const bulk = useBulkChange();
-  const remove = useDeleteMessage();
+  const remove = useDeleteEmail();
 
-  function contextOf(message: EmailEntity) {
-    const mailbox = mailboxOfMessage(mailboxes.data?.entities, message);
+  function contextOf(email: EmailEntity) {
+    const mailbox = mailboxOfEmail(mailboxes.data?.entities, email);
     const list = mailbox ? (folders.get(entityKey(mailbox)) ?? []) : [];
     const roleOf = (role: MailFolderRole) => list.find((folder) => folder.role === role);
     const provider = mailbox && providerOf(mailboxes.data?.providers, mailbox);
     const writable =
       mailbox !== undefined &&
-      can(message, emailType, provider, 'update') &&
+      can(email, emailType, provider, 'update') &&
       can(mailbox, mailboxType, provider, MAILBOX_OPERATIONS.bulk);
     const inRole = (role: MailFolderRole) => {
       const folder = roleOf(role);
-      return folder !== undefined && message.data.folders.includes(folder.id);
+      return folder !== undefined && email.data.folders.includes(folder.id);
     };
-    const draft = message.data.draft || inRole('drafts');
+    const draft = email.data.draft || inRole('drafts');
     /** It stays where it is: a draft, or what was sent. */
     const fixed = draft || inRole('sent');
     /** A draft is deleted, never trashed. */
-    const deletable = draft && can(message, emailType, provider, 'delete');
+    const deletable = draft && can(email, emailType, provider, 'delete');
     return { mailbox, list, roleOf, writable, inRole, provider, draft, fixed, deletable };
   }
 
-  const move = (message: EmailEntity, folder: string) => {
-    const { mailbox } = contextOf(message);
-    if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'move', folder });
+  const move = (email: EmailEntity, folder: string) => {
+    const { mailbox } = contextOf(email);
+    if (mailbox) bulk.mutate({ mailbox, emails: [email], action: 'move', folder });
   };
 
   const actions = {
     contextOf,
-    markSeen: (message: EmailEntity, seen: boolean) => update.mutate({ message, change: { seen } }),
-    flag: (message: EmailEntity, flagged: boolean) =>
-      update.mutate({ message, change: { flagged } }),
+    markSeen: (email: EmailEntity, seen: boolean) => update.mutate({ email, change: { seen } }),
+    flag: (email: EmailEntity, flagged: boolean) => update.mutate({ email, change: { flagged } }),
     move,
-    archive: (message: EmailEntity) => {
-      const context = contextOf(message);
+    archive: (email: EmailEntity) => {
+      const context = contextOf(email);
       const archive = context.roleOf('archive');
-      if (archive && !context.fixed) move(message, archive.id);
+      if (archive && !context.fixed) move(email, archive.id);
     },
     /** To the trash; a draft is deleted. */
-    trash: (message: EmailEntity) => {
-      const { mailbox, draft, deletable } = contextOf(message);
+    trash: (email: EmailEntity) => {
+      const { mailbox, draft, deletable } = contextOf(email);
       if (draft) {
-        if (deletable) remove.mutate(message);
-      } else if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'trash' });
+        if (deletable) remove.mutate(email);
+      } else if (mailbox) bulk.mutate({ mailbox, emails: [email], action: 'trash' });
     },
-    deleteForever: (message: EmailEntity) => remove.mutate(message),
+    deleteForever: (email: EmailEntity) => remove.mutate(email),
     error: update.error ?? bulk.error ?? remove.error,
   };
 
-  /** The menu of a message, in a row or in the reader. */
-  function menuFor(message: EmailEntity): EntityMenuAction[] {
-    const context = contextOf(message);
+  /** The menu of an email, in a row or in the reader. */
+  function menuFor(email: EmailEntity): EntityMenuAction[] {
+    const context = contextOf(email);
     const menu: EntityMenuAction[] = [];
     if (context.writable) {
       menu.push(
-        message.data.seen
+        email.data.seen
           ? {
               id: 'unread',
               label: t.markUnread,
               icon: <EnvelopeSimpleIcon />,
-              onSelect: () => actions.markSeen(message, false),
+              onSelect: () => actions.markSeen(email, false),
             }
           : {
               id: 'read',
               label: t.markRead,
               icon: <EnvelopeOpenIcon />,
-              onSelect: () => actions.markSeen(message, true),
+              onSelect: () => actions.markSeen(email, true),
             },
         {
           id: 'flag',
-          label: message.data.flagged ? t.unflag : t.flag,
+          label: email.data.flagged ? t.unflag : t.flag,
           icon: <StarIcon />,
-          onSelect: () => actions.flag(message, !message.data.flagged),
+          onSelect: () => actions.flag(email, !email.data.flagged),
         },
       );
     }
@@ -183,7 +182,7 @@ export function useMessageActions() {
           id: 'archive',
           label: t.archive,
           icon: <ArchiveIcon />,
-          onSelect: () => move(message, archive.id),
+          onSelect: () => move(email, archive.id),
         });
       }
       const inbox = context.roleOf('inbox');
@@ -192,7 +191,7 @@ export function useMessageActions() {
           id: 'inbox',
           label: context.inRole('spam') ? t.notSpam : t.toInbox,
           icon: <TrayIcon />,
-          onSelect: () => move(message, inbox.id),
+          onSelect: () => move(email, inbox.id),
         });
       }
       const spam = context.roleOf('spam');
@@ -201,12 +200,12 @@ export function useMessageActions() {
           id: 'spam',
           label: t.spam,
           icon: <WarningOctagonIcon />,
-          onSelect: () => move(message, spam.id),
+          onSelect: () => move(email, spam.id),
         });
       }
       const targets = sortFolders(context.list).filter(
         (folder) =>
-          !message.data.folders.includes(folder.id) &&
+          !email.data.folders.includes(folder.id) &&
           !(folder.role && FIXED_ROLES.includes(folder.role)),
       );
       if (targets.length > 0) {
@@ -217,7 +216,7 @@ export function useMessageActions() {
           choices: targets.map((folder) => ({
             id: folder.id,
             label: folderName(folder),
-            onSelect: () => move(message, folder.id),
+            onSelect: () => move(email, folder.id),
           })),
         });
       }
@@ -227,7 +226,7 @@ export function useMessageActions() {
       label: t.download,
       icon: <DownloadSimpleIcon />,
       onSelect: () => {
-        window.location.assign(rawUrl(message));
+        window.location.assign(rawUrl(email));
       },
     });
     if (context.draft) {
@@ -237,14 +236,14 @@ export function useMessageActions() {
           label: t.deleteDraft,
           icon: <TrashIcon />,
           destructive: true,
-          onSelect: () => actions.deleteForever(message),
+          onSelect: () => actions.deleteForever(email),
         });
       }
     } else if (context.writable) {
       const forever =
         (context.inRole('trash') || context.inRole('spam')) &&
         context.mailbox?.data.capabilities.deleteForever &&
-        can(message, emailType, context.provider, 'delete');
+        can(email, emailType, context.provider, 'delete');
       menu.push(
         forever
           ? {
@@ -252,14 +251,14 @@ export function useMessageActions() {
               label: t.deleteForever,
               icon: <TrashIcon />,
               destructive: true,
-              onSelect: () => actions.deleteForever(message),
+              onSelect: () => actions.deleteForever(email),
             }
           : {
               id: 'trash',
               label: t.trash,
               icon: <TrashIcon />,
               destructive: true,
-              onSelect: () => actions.trash(message),
+              onSelect: () => actions.trash(email),
             },
       );
     }

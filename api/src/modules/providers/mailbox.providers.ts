@@ -16,8 +16,8 @@ import {
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 import { HTTPException } from 'hono/http-exception';
 import type { DomainService } from '../domains/domain.service';
+import type { SendingService } from '../emails/sending.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
-import type { SendingService } from '../messages/sending.service';
 import type { Backends } from './backends';
 import { fixedFolderRules } from './fixed-folders';
 import { draftOf, jsonOf, parseOrRefuse, requireMethod } from './provider-input';
@@ -220,21 +220,20 @@ export function createMailboxProviders({
         const backend = backends.of(reach(call, id));
         const rules = fixedFolderRules(backend);
         const result: MailBulkResult = { done: [], failed: [] };
-        for (const messageId of change.ids) {
+        for (const emailId of change.ids) {
           try {
-            if (change.action === 'move' && change.folder)
-              await rules.move(messageId, change.folder);
+            if (change.action === 'move' && change.folder) await rules.move(emailId, change.folder);
             switch (change.action) {
               case 'trash':
-                await rules.trash(messageId);
-                await backend.trash(messageId);
+                await rules.trash(emailId);
+                await backend.trash(emailId);
                 break;
               case 'delete':
-                await backend.deleteForever(messageId);
+                await backend.deleteForever(emailId);
                 break;
               default: {
                 const updated = await backend.update(
-                  messageId,
+                  emailId,
                   change.action === 'move'
                     ? { folder: change.folder }
                     : change.action === 'read' || change.action === 'unread'
@@ -244,11 +243,11 @@ export function createMailboxProviders({
                 if (!updated) throw new HTTPException(404);
               }
             }
-            result.done.push(messageId);
+            result.done.push(emailId);
           } catch (error) {
             // The mailbox's server failing fails them all: that one is the caller's to hear.
             if (error instanceof HTTPException && error.status === 502) throw error;
-            result.failed.push(messageId);
+            result.failed.push(emailId);
           }
         }
         return json(result);

@@ -7,11 +7,11 @@ import {
   type MailBody,
   type MailDraftInput,
 } from '@ismou-workspace/mail-contracts';
+import type { EmailEntity } from '../emails/use-emails';
 import type { MailboxEntity } from '../mailboxes/use-mailboxes';
-import type { EmailEntity } from '../messages/use-messages';
 import { formatRecipients, parseRecipients, sameAddress } from './recipients';
 
-/** What the composer holds: a new message, a reply, a forward or a draft taken up again. */
+/** What the composer holds: a new email, a reply, a forward or a draft taken up again. */
 export interface ComposeState {
   /** The mailbox it goes out from (`entityKey`). */
   mailboxKey: string | null;
@@ -25,20 +25,20 @@ export interface ComposeState {
   subject: string;
   /** What people write. */
   text: string;
-  /** The message answered or forwarded, quoted under the text (HTML). */
+  /** The email answered or forwarded, quoted under the text (HTML). */
   quote: string | null;
   /** The mailbox's signature is already in the text (a draft taken up again). */
   signed: boolean;
   replyTo: string | null;
   forwardOf: string | null;
-  /** Attachments it already holds that it keeps (a draft's, a forwarded message's). */
+  /** Attachments it already holds that it keeps (a draft's, a forwarded email's). */
   keep: MailAttachment[];
   files: File[];
   /** The draft it edits, once saved. */
   draft: EmailEntity | null;
 }
 
-/** The words of the composer that end up in the message (the language of who writes it). */
+/** The words of the composer that end up in the email (the language of who writes it). */
 export interface QuoteTexts {
   wrote: (date: string, who: string) => string;
   forwarded: string;
@@ -66,7 +66,7 @@ export function textToHtml(text: string): string {
     .join('');
 }
 
-/** The text of a message's content: its text part, else its HTML read as text. */
+/** The text of an email's content: its text part, else its HTML read as text. */
 export function bodyText(body: MailBody | undefined): string {
   if (body?.text) return body.text;
   if (!body?.html) return '';
@@ -99,11 +99,11 @@ export function sendingAddresses(mailbox: MailboxEntity): string[] {
   return [mailbox.data.address, ...mailbox.data.aliases.map((alias) => alias.address)];
 }
 
-/** The address a message reached the mailbox at, to answer from it. */
-function answeringAddress(mailbox: MailboxEntity, message: EmailEntity): string {
+/** The address an email reached the mailbox at, to answer from it. */
+function answeringAddress(mailbox: MailboxEntity, email: EmailEntity): string {
   // The first address it was written to, before those it was copied to.
   const own = sendingAddresses(mailbox);
-  const received = [...message.data.to, ...message.data.cc].find((recipient) =>
+  const received = [...email.data.to, ...email.data.cc].find((recipient) =>
     own.some((address) => sameAddress(address, recipient.address)),
   );
   return (
@@ -122,18 +122,18 @@ const quoteBlock = (intro: string, text: string) =>
 
 export interface AnswerSource {
   mailbox: MailboxEntity;
-  message: EmailEntity;
+  email: EmailEntity;
   body: MailBody | undefined;
   texts: QuoteTexts;
 }
 
 /** A reply to the sender (`all`: and to everyone else it went to, but the mailbox itself). */
-export function replyCompose({ mailbox, message, body, texts }: AnswerSource, all: boolean) {
+export function replyCompose({ mailbox, email, body, texts }: AnswerSource, all: boolean) {
   const own = sendingAddresses(mailbox);
   const isOwn = (recipient: MailAddress) =>
     own.some((address) => sameAddress(address, recipient.address));
-  const { data } = message;
-  // A message the mailbox sent itself is answered to those it went to.
+  const { data } = email;
+  // An email the mailbox sent itself is answered to those it went to.
   const sentByUs = data.from !== null && isOwn(data.from);
   const primary = sentByUs
     ? data.to
@@ -152,19 +152,19 @@ export function replyCompose({ mailbox, message, body, texts }: AnswerSource, al
   const who = data.from?.name || data.from?.address || '';
   return {
     ...emptyCompose(mailbox),
-    from: answeringAddress(mailbox, message),
+    from: answeringAddress(mailbox, email),
     to: formatRecipients(primary),
     cc: formatRecipients(others),
     copies: others.length > 0,
     subject: prefixed('Re', data.subject),
     quote: quoteBlock(texts.wrote(texts.formatDate(data.date), who), bodyText(body)),
-    replyTo: message.id,
+    replyTo: email.id,
   } satisfies ComposeState;
 }
 
-/** The message sent on to someone else, with its attachments. */
-export function forwardCompose({ mailbox, message, body, texts }: AnswerSource): ComposeState {
-  const { data } = message;
+/** The email sent on to someone else, with its attachments. */
+export function forwardCompose({ mailbox, email, body, texts }: AnswerSource): ComposeState {
+  const { data } = email;
   const header = [
     texts.forwarded,
     `${texts.from}: ${data.from ? formatRecipients([data.from]) : ''}`,
@@ -174,10 +174,10 @@ export function forwardCompose({ mailbox, message, body, texts }: AnswerSource):
   ].join('\n');
   return {
     ...emptyCompose(mailbox),
-    from: answeringAddress(mailbox, message),
+    from: answeringAddress(mailbox, email),
     subject: prefixed('Fwd', data.subject),
     quote: `${textToHtml(header)}<br>${textToHtml(bodyText(body))}`,
-    forwardOf: message.id,
+    forwardOf: email.id,
     keep: data.attachments.filter((attachment) => !attachment.inline),
   };
 }
@@ -213,7 +213,7 @@ export function hasContent(state: ComposeState): boolean {
   );
 }
 
-/** The message's HTML: the text, the mailbox's signature, then what it answers. */
+/** The email's HTML: the text, the mailbox's signature, then what it answers. */
 export function composeHtml(state: ComposeState, signature: string | null): string {
   const parts = [textToHtml(state.text)];
   if (signature && !state.signed) parts.push(`<br><div>-- </div>${signature}`);

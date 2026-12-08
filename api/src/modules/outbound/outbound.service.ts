@@ -10,8 +10,8 @@ import { type DnsResolver, mailauthResolver, normalizeName, orNone } from '../dn
 import type { DomainService } from '../domains/domain.service';
 import { domainOf } from '../mailboxes/mailbox.service';
 import type { ServerSettingsService } from '../settings/server-settings.service';
-import type { MessageStore } from '../store/message-store';
-import { signMessage } from './dkim';
+import type { EmailStore } from '../store/email-store';
+import { signEmail } from './dkim';
 import { deliveryNotice } from './notices';
 import { outboundQueue, outboundRecipients, sendCounts } from './queue.entity';
 import { SmtpError, type SmtpResult, type SmtpTarget, smtpSend } from './smtp-client';
@@ -41,7 +41,7 @@ export type SmtpSender = (
 
 export interface OutboundServiceOptions {
   database: MailDatabase;
-  store: MessageStore;
+  store: EmailStore;
   dns: DnsResolver;
   settings: ServerSettingsService;
   domains: DomainService;
@@ -307,7 +307,7 @@ export function createOutboundService({
     }
     if (!raw) {
       for (const entry of waiting)
-        setRecipient(item.id, entry.address, 'failed', 'The message was lost.');
+        setRecipient(item.id, entry.address, 'failed', 'The email was lost.');
       await finish(item, undefined);
       return;
     }
@@ -427,14 +427,14 @@ export function createOutboundService({
       });
     },
 
-    /** Signs a message with its sender's domain key: `undefined` when the domain may not send. */
+    /** Signs an email with its sender's domain key: `undefined` when the domain may not send. */
     async sign(raw: Buffer, fromAddress: string): Promise<Buffer | undefined> {
       const domain = domainOf(fromAddress);
       const key = domains.signingKey(domain);
-      return key ? signMessage(raw, { domain, ...key }) : undefined;
+      return key ? signEmail(raw, { domain, ...key }) : undefined;
     },
 
-    /** Queues a signed message for other servers' recipients, and tries it at once. */
+    /** Queues a signed email for other servers' recipients, and tries it at once. */
     async enqueue(input: {
       mailboxId: string;
       envelopeFrom: string;
@@ -535,7 +535,7 @@ export function createOutboundService({
       await this.kick();
     },
 
-    /** Gives up on a message: its waiting recipients fail, its sender gets a bounce. */
+    /** Gives up on an email: its waiting recipients fail, its sender gets a bounce. */
     async cancel(id: string): Promise<void> {
       const item = database.select().from(outboundQueue).where(eq(outboundQueue.id, id)).get();
       if (!item || item.finishedAt)

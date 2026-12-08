@@ -38,18 +38,18 @@ import {
 import { useMemo } from 'react';
 import type { MailboxEntity } from '../mailboxes/use-mailboxes';
 
-/** A message of any provider, as the core lists it. */
+/** An email of any provider, as the core lists it. */
 export type EmailEntity = Entity<Email>;
 
-/** Names one message among every provider's: what its page's address holds. */
-export interface MessageRef {
+/** Names one email among every provider's: what its page's address holds. */
+export interface EmailRef {
   providerId: string;
   ownerId: string;
-  messageId: string;
+  emailId: string;
 }
 
 /** What the list shows: a folder of one mailbox or of all, or what a search finds. */
-export interface MessageScope {
+export interface EmailScope {
   /** One mailbox; every mailbox when left out. */
   mailbox: MailboxEntity | undefined;
   /** A folder id of the mailbox, or a role (`inbox`). */
@@ -57,15 +57,15 @@ export interface MessageScope {
   search: string;
 }
 
-type MessagePage = EntityList<Email>;
+type EmailPage = EntityList<Email>;
 
 const listsKey = entityQueryKeys.lists(EMAIL_TYPE_ID);
 
-function scopeKey({ mailbox, folder, search }: MessageScope) {
+function scopeKey({ mailbox, folder, search }: EmailScope) {
   return [...listsKey, 'mail', mailbox ? entityKey(mailbox) : null, folder, search] as const;
 }
 
-function listParams({ mailbox, folder, search }: MessageScope, before: string | undefined) {
+function listParams({ mailbox, folder, search }: EmailScope, before: string | undefined) {
   const params: Record<string, string> = {
     [EMAIL_LIST_PARAMS.limit]: String(MAIL_LIST_DEFAULT),
   };
@@ -81,26 +81,24 @@ const byDate = (a: EmailEntity, b: EmailEntity) => b.data.date.localeCompare(a.d
 
 /**
  * Where the next page starts: among the providers that gave a whole page (others have nothing
- * older), the most recent of their oldest messages, so none of them skips any.
+ * older), the most recent of their oldest emails, so none of them skips any.
  */
-export function nextPageBefore(page: Pick<MessagePage, 'entities'>): string | undefined {
+export function nextPageBefore(page: Pick<EmailPage, 'entities'>): string | undefined {
   const byProvider = new Map<string, EmailEntity[]>();
   for (const entity of page.entities) {
     byProvider.set(entity.providerId, [...(byProvider.get(entity.providerId) ?? []), entity]);
   }
   let before: string | undefined;
-  for (const messages of byProvider.values()) {
-    if (messages.length < MAIL_LIST_DEFAULT) continue;
-    const oldest = messages.reduce((min, message) =>
-      message.data.date < min.data.date ? message : min,
-    );
+  for (const emails of byProvider.values()) {
+    if (emails.length < MAIL_LIST_DEFAULT) continue;
+    const oldest = emails.reduce((min, email) => (email.data.date < min.data.date ? email : min));
     if (before === undefined || oldest.data.date > before) before = oldest.data.date;
   }
   return before;
 }
 
-/** The pages' messages, each once, the newest first. */
-export function mergePages(pages: readonly Pick<MessagePage, 'entities'>[]): EmailEntity[] {
+/** The pages' emails, each once, the newest first. */
+export function mergePages(pages: readonly Pick<EmailPage, 'entities'>[]): EmailEntity[] {
   const seen = new Map<string, EmailEntity>();
   for (const page of pages) {
     for (const entity of page.entities) seen.set(entityKey(entity), entity);
@@ -108,8 +106,8 @@ export function mergePages(pages: readonly Pick<MessagePage, 'entities'>[]): Ema
   return [...seen.values()].sort(byDate);
 }
 
-/** The messages of a scope, page after page as the list scrolls. */
-export function useMessageList(scope: MessageScope) {
+/** The emails of a scope, page after page as the list scrolls. */
+export function useEmailList(scope: EmailScope) {
   const filter: ProviderFilter | undefined = scope.mailbox
     ? { only: [scope.mailbox.providerId] }
     : undefined;
@@ -126,16 +124,16 @@ export function useMessageList(scope: MessageScope) {
     getNextPageParam: nextPageBefore,
     placeholderData: keepPreviousData,
   });
-  const messages = useMemo(() => mergePages(query.data?.pages ?? []), [query.data]);
-  return { ...query, messages, providers: query.data?.pages[0]?.providers };
+  const emails = useMemo(() => mergePages(query.data?.pages ?? []), [query.data]);
+  return { ...query, emails, providers: query.data?.pages[0]?.providers };
 }
 
-/** Every cached list of messages: changed before the refetch, so the screen is right at once. */
-function updateCachedMessages(
+/** Every cached list of emails: changed before the refetch, so the screen is right at once. */
+function updateCachedEmails(
   queryClient: QueryClient,
   update: (entity: EmailEntity) => EmailEntity | null,
 ) {
-  queryClient.setQueriesData<InfiniteData<MessagePage, string | undefined>>(
+  queryClient.setQueriesData<InfiniteData<EmailPage, string | undefined>>(
     { queryKey: listsKey },
     (data) =>
       data?.pages
@@ -150,7 +148,7 @@ function updateCachedMessages(
   );
 }
 
-/** After messages changed: their lists, and the mailboxes' folders and counts. */
+/** After emails changed: their lists, and the mailboxes' folders and counts. */
 function refresh(queryClient: QueryClient) {
   return Promise.all([
     invalidateEntities(queryClient, EMAIL_TYPE_ID, MAILBOX_TYPE_ID),
@@ -158,19 +156,19 @@ function refresh(queryClient: QueryClient) {
   ]);
 }
 
-/** One message of any provider: from a list on screen, else read from its provider. */
-export function useMessage(ref: MessageRef) {
+/** One email of any provider: from a list on screen, else read from its provider. */
+export function useEmail(ref: EmailRef) {
   const queryClient = useQueryClient();
   return useQuery({
-    queryKey: ['mail', 'message', ref.providerId, ref.ownerId, ref.messageId],
+    queryKey: ['mail', 'email', ref.providerId, ref.ownerId, ref.emailId],
     queryFn: async ({ signal }) => {
       const key = entityKey({
         providerId: ref.providerId,
         ownerId: ref.ownerId,
-        id: ref.messageId,
+        id: ref.emailId,
       });
       const cached = queryClient
-        .getQueriesData<InfiniteData<MessagePage>>({ queryKey: listsKey })
+        .getQueriesData<InfiniteData<EmailPage>>({ queryKey: listsKey })
         .flatMap(([, data]) => data?.pages?.flatMap((page) => page.entities) ?? [])
         .find((entity) => entityKey(entity) === key);
       if (cached) return cached;
@@ -179,7 +177,7 @@ export function useMessage(ref: MessageRef) {
           type: EMAIL_TYPE_ID,
           providerId: ref.providerId,
           ownerId: ref.ownerId,
-          id: ref.messageId,
+          id: ref.emailId,
           via: null,
         },
         EmailSchema,
@@ -190,49 +188,49 @@ export function useMessage(ref: MessageRef) {
   });
 }
 
-/** A message's content: its HTML and its text. */
-export function useMessageBody(message: EmailEntity | undefined) {
+/** An email's content: its HTML and its text. */
+export function useEmailBody(email: EmailEntity | undefined) {
   return useQuery({
-    queryKey: ['mail', 'body', message ? entityKey(message) : null],
-    queryFn: ({ signal }) => fetchMessageBody(message as EmailEntity, signal),
-    enabled: message !== undefined,
+    queryKey: ['mail', 'body', email ? entityKey(email) : null],
+    queryFn: ({ signal }) => fetchEmailBody(email as EmailEntity, signal),
+    enabled: email !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
-const fetchMessageBody = (message: EmailEntity, signal: AbortSignal) =>
-  fetchJson(entityOperationUrl(entityTarget(message), EMAIL_OPERATIONS.body), MailBodySchema, {
+const fetchEmailBody = (email: EmailEntity, signal: AbortSignal) =>
+  fetchJson(entityOperationUrl(entityTarget(email), EMAIL_OPERATIONS.body), MailBodySchema, {
     signal,
   });
 
-/** A message's body, as a query (fetched outside a component: a draft opened from a row). */
-export const messageBodyQuery = (message: EmailEntity) => ({
-  queryKey: ['mail', 'body', entityKey(message)],
-  queryFn: ({ signal }: { signal: AbortSignal }) => fetchMessageBody(message, signal),
+/** An email's body, as a query (fetched outside a component: a draft opened from a row). */
+export const emailBodyQuery = (email: EmailEntity) => ({
+  queryKey: ['mail', 'body', entityKey(email)],
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchEmailBody(email, signal),
   staleTime: Number.POSITIVE_INFINITY,
 });
 
-/** Where one of a message's attachments downloads (or shows, for an inline picture). */
-export function attachmentUrl(message: EmailEntity, attachmentId: string): string {
-  const url = entityOperationUrl(entityTarget(message), EMAIL_OPERATIONS.attachment);
+/** Where one of an email's attachments downloads (or shows, for an inline picture). */
+export function attachmentUrl(email: EmailEntity, attachmentId: string): string {
+  const url = entityOperationUrl(entityTarget(email), EMAIL_OPERATIONS.attachment);
   return `${url}${url.includes('?') ? '&' : '?'}id=${encodeURIComponent(attachmentId)}`;
 }
 
-/** The message as received or sent: an `.eml` file. */
-export function rawUrl(message: EmailEntity): string {
-  return entityOperationUrl(entityTarget(message), EMAIL_OPERATIONS.raw);
+/** The email as received or sent: an `.eml` file. */
+export function rawUrl(email: EmailEntity): string {
+  return entityOperationUrl(entityTarget(email), EMAIL_OPERATIONS.raw);
 }
 
-/** Marks or moves one message, on screen at once. */
-export function useUpdateMessage() {
+/** Marks or moves one email, on screen at once. */
+export function useUpdateEmail() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ message, change }: { message: EmailEntity; change: EmailUpdate }) =>
-      updateEntity(entityTarget(message), { body: change }, EmailSchema),
-    onMutate: ({ message, change }) => {
-      const key = entityKey(message);
+    mutationFn: ({ email, change }: { email: EmailEntity; change: EmailUpdate }) =>
+      updateEntity(entityTarget(email), { body: change }, EmailSchema),
+    onMutate: ({ email, change }) => {
+      const key = entityKey(email);
       const flags = { seen: change.seen, flagged: change.flagged };
-      updateCachedMessages(queryClient, (entity) => {
+      updateCachedEmails(queryClient, (entity) => {
         if (entityKey(entity) !== key) return entity;
         return {
           ...entity,
@@ -246,7 +244,7 @@ export function useUpdateMessage() {
     },
     onSuccess: ({ entity }) => {
       queryClient.setQueryData(
-        ['mail', 'message', entity.providerId, entity.ownerId, entity.id],
+        ['mail', 'email', entity.providerId, entity.ownerId, entity.id],
         entity,
       );
     },
@@ -256,28 +254,28 @@ export function useUpdateMessage() {
 
 export interface BulkChange {
   mailbox: MailboxEntity;
-  messages: readonly EmailEntity[];
+  emails: readonly EmailEntity[];
   action: MailBulkChange['action'];
   folder?: string;
 }
 
-/** One change to many messages of one mailbox (trash, move, mark), gone from the list at once. */
+/** One change to many emails of one mailbox (trash, move, mark), gone from the list at once. */
 export function useBulkChange() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ mailbox, messages, action, folder }: BulkChange) =>
+    mutationFn: ({ mailbox, emails, action, folder }: BulkChange) =>
       callEntityOperationJson(
         entityTarget(mailbox),
         MAILBOX_OPERATIONS.bulk,
         MailBulkResultSchema,
         {
-          body: { ids: messages.map((message) => message.id), action, folder },
+          body: { ids: emails.map((email) => email.id), action, folder },
         },
       ),
-    onMutate: ({ messages, action }) => {
-      const keys = new Set(messages.map(entityKey));
+    onMutate: ({ emails, action }) => {
+      const keys = new Set(emails.map(entityKey));
       const leaves = action === 'move' || action === 'trash' || action === 'delete';
-      updateCachedMessages(queryClient, (entity) => {
+      updateCachedEmails(queryClient, (entity) => {
         if (!keys.has(entityKey(entity))) return entity;
         if (leaves) return null;
         const data = { ...entity.data };
@@ -290,20 +288,20 @@ export function useBulkChange() {
   });
 }
 
-/** Deletes a message for good (from the trash, or a draft given up). */
-export function useDeleteMessage() {
+/** Deletes an email for good (from the trash, or a draft given up). */
+export function useDeleteEmail() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (message: EmailEntity) => deleteEntity(entityTarget(message)),
-    onMutate: (message) => {
-      const key = entityKey(message);
-      updateCachedMessages(queryClient, (entity) => (entityKey(entity) === key ? null : entity));
+    mutationFn: (email: EmailEntity) => deleteEntity(entityTarget(email)),
+    onMutate: (email) => {
+      const key = entityKey(email);
+      updateCachedEmails(queryClient, (entity) => (entityKey(entity) === key ? null : entity));
     },
     onSettled: () => refresh(queryClient),
   });
 }
 
-/** The account's messages changed elsewhere (sent, a draft saved): lists and counts again. */
+/** The account's emails changed elsewhere (sent, a draft saved): lists and counts again. */
 export function useRefreshMail() {
   const queryClient = useQueryClient();
   return () => refresh(queryClient);

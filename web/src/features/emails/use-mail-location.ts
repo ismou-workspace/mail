@@ -2,13 +2,13 @@ import { entityKey } from '@ismou-workspace/app-react';
 import type { Entity } from '@ismou-workspace/contracts';
 import { generatePath, useMatch, useNavigate, useSearchParams } from 'react-router';
 import { MAIL_WEB_PARAMS, MAIL_WEB_PATHS } from '../../app.paths';
-import type { MessageRef } from './use-messages';
+import type { EmailRef } from './use-emails';
 
 const INBOX = 'inbox';
 
 /**
  * Where the mail screen stands, all of it in the address: the mailbox and folder listed (or a
- * search), and the message open beside the list.
+ * search), and the email open beside the list.
  */
 export function useMailLocation() {
   const [params] = useSearchParams();
@@ -18,11 +18,11 @@ export function useMailLocation() {
   const mailboxKey = params.get(MAIL_WEB_PARAMS.mailbox);
   const folder = params.get(MAIL_WEB_PARAMS.folder) || INBOX;
   const search = params.get(MAIL_WEB_PARAMS.search) ?? '';
-  const open: MessageRef | undefined = match
+  const open: EmailRef | undefined = match
     ? {
         providerId: match.params.providerId ?? '',
         ownerId: match.params.ownerId ?? '',
-        messageId: match.params.emailId ?? '',
+        emailId: match.params.emailId ?? '',
       }
     : undefined;
 
@@ -42,12 +42,12 @@ export function useMailLocation() {
     listed: string = INBOX,
   ) => `${MAIL_WEB_PATHS.home}${query(mailbox ? entityKey(mailbox) : null, listed, '')}`;
 
-  /** A message open beside the list as it stands. */
-  const messageTo = (message: Pick<Entity, 'providerId' | 'ownerId' | 'id'>) =>
+  /** An email open beside the list as it stands. */
+  const emailTo = (email: Pick<Entity, 'providerId' | 'ownerId' | 'id'>) =>
     `${generatePath(MAIL_WEB_PATHS.email, {
-      providerId: message.providerId,
-      ownerId: message.ownerId,
-      emailId: message.id,
+      providerId: email.providerId,
+      ownerId: email.ownerId,
+      emailId: email.id,
     })}${current}`;
 
   return {
@@ -56,8 +56,8 @@ export function useMailLocation() {
     search,
     open,
     folderTo,
-    messageTo,
-    closeMessage: () => navigate(`${MAIL_WEB_PATHS.home}${current}`),
+    emailTo,
+    closeEmail: () => navigate(`${MAIL_WEB_PATHS.home}${current}`),
     setSearch: (searched: string) =>
       navigate(`${MAIL_WEB_PATHS.home}${query(mailboxKey, folder, searched.trim())}`),
   };

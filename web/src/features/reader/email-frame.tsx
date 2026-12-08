@@ -1,16 +1,16 @@
 import { useEffect, useRef, useState } from 'react';
 
-export interface MessageFrameProps {
+export interface EmailFrameProps {
   /** The document to show: prepared by `prepareHtml` or `textDocument`. */
   html: string;
   title: string;
 }
 
 /**
- * The message's content, in a frame of its own: sandboxed (no script runs, no form sends), its
+ * The email's content, in a frame of its own: sandboxed (no script runs, no form sends), its
  * links opening new tabs, as tall as what it shows so the reader scrolls it with the rest.
  */
-export function MessageFrame({ html, title }: MessageFrameProps) {
+export function EmailFrame({ html, title }: EmailFrameProps) {
   const ref = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(0);
 

@@ -1,6 +1,6 @@
 import { index, integer, primaryKey, sqliteTable, text } from 'drizzle-orm/sqlite-core';
 
-/** What the server delivers to other servers: one message, its bytes in the store. */
+/** What the server delivers to other servers: one email, its bytes in the store. */
 export const outboundQueue = sqliteTable(
   'outbound_queue',
   {

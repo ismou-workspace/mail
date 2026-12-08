@@ -11,11 +11,11 @@ import {
   MAILBOX_OPERATIONS,
   MailSendResultSchema,
 } from '@ismou-workspace/mail-contracts';
+import type { EmailEntity } from '../emails/use-emails';
 import type { MailboxEntity } from '../mailboxes/use-mailboxes';
-import type { EmailEntity } from '../messages/use-messages';
 import { type ComposeState, draftForm, draftInputOf } from './compose';
 
-/** Sends what the composer holds: its draft, once saved, or a message written at once. */
+/** Sends what the composer holds: its draft, once saved, or an email written at once. */
 export async function deliver(state: ComposeState, mailbox: MailboxEntity) {
   const { input } = draftInputOf(state, mailbox.data.signature);
   const form = draftForm(input, state.files);

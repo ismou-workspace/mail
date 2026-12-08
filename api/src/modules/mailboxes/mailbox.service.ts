@@ -10,7 +10,7 @@ import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { HTTPException } from 'hono/http-exception';
 import type { MailDatabase } from '../../database/mail-database';
 import type { DomainService } from '../domains/domain.service';
-import { DEFAULT_FOLDERS, type MessageRepository } from '../messages/message.repository';
+import { DEFAULT_FOLDERS, type EmailRepository } from '../emails/email.repository';
 import { mailboxes } from './mailbox.entity';
 
 export type MailboxRow = typeof mailboxes.$inferSelect;
@@ -34,7 +34,7 @@ export interface LinkSettings {
 export interface MailboxServiceOptions {
   database: MailDatabase;
   secrets: SecretBox;
-  messages: MessageRepository;
+  emails: EmailRepository;
   domains: () => DomainService;
   activity?: CoreActivityClient;
   /** Called once a mailbox went: what keeps it (an IMAP connection) lets go. */
@@ -48,7 +48,7 @@ export interface MailboxServiceOptions {
 export function createMailboxService({
   database,
   secrets,
-  messages,
+  emails,
   domains,
   activity,
   onDeleted,
@@ -134,9 +134,9 @@ export function createMailboxService({
   }
 
   async function remove(row: MailboxRow, actorId: string | null) {
-    const ids = messages.idsOfMailbox(row.id);
+    const ids = emails.idsOfMailbox(row.id);
     database.delete(mailboxes).where(eq(mailboxes.id, row.id)).run();
-    await messages.forgetMailbox(row.id, ids);
+    await emails.forgetMailbox(row.id, ids);
     onDeleted?.(row.id);
     void activity?.record({
       level: 'info',
@@ -201,7 +201,7 @@ export function createMailboxService({
       };
       database.transaction(() => {
         database.insert(mailboxes).values(row).run();
-        messages.createFolders(row.id, DEFAULT_FOLDERS);
+        emails.createFolders(row.id, DEFAULT_FOLDERS);
       });
       // A domain's first mailbox answers for it (postmaster@, abuse@) until another is chosen.
       if (!domain.postmasterMailboxId) {
@@ -264,7 +264,7 @@ export function createMailboxService({
       database.transaction(() => {
         database.insert(mailboxes).values(row).run();
         // Its drafts stay here until they are sent.
-        messages.createFolders(row.id, [{ role: 'drafts', name: 'Drafts' }]);
+        emails.createFolders(row.id, [{ role: 'drafts', name: 'Drafts' }]);
       });
       void activity?.record({
         level: 'info',

@@ -1,7 +1,7 @@
 import { entityKey, useAppSession } from '@ismou-workspace/app-react';
 import type { EntityList } from '@ismou-workspace/contracts';
 import {
-  MAIL_MAX_MESSAGE_BYTES,
+  MAIL_MAX_EMAIL_BYTES,
   MAILBOX_OPERATIONS,
   type Mailbox,
 } from '@ismou-workspace/mail-contracts';
@@ -34,18 +34,18 @@ import { PaperclipIcon, PaperPlaneTiltIcon } from '@phosphor-icons/react';
 import { useMutation } from '@tanstack/react-query';
 import * as React from 'react';
 import { useMessages } from '../../translations';
+import { useDeleteEmail, useRefreshMail } from '../emails/use-emails';
 import {
   type MailboxEntity,
   mailboxOfKey,
   sortMailboxes,
   useMailboxAbility,
 } from '../mailboxes/use-mailboxes';
-import { useDeleteMessage, useRefreshMail } from '../messages/use-messages';
 import { type ComposeState, draftInputOf, hasContent, sendingAddresses } from './compose';
 import { afterSave, saveDraft } from './use-send';
 
-/** Encoded in base64, a message grows by a third: what its files may weigh. */
-const MAX_FILES_BYTES = Math.floor(MAIL_MAX_MESSAGE_BYTES * 0.73);
+/** Encoded in base64, an email grows by a third: what its files may weigh. */
+const MAX_FILES_BYTES = Math.floor(MAIL_MAX_EMAIL_BYTES * 0.73);
 const SEPARATOR = '\n';
 
 export interface ComposerDialogProps {
@@ -59,7 +59,7 @@ export interface ComposerDialogProps {
 }
 
 /**
- * Writes a message: who it goes to, its subject, its text and its files. Closed with something
+ * Writes an email: who it goes to, its subject, its text and its files. Closed with something
  * in it, it keeps it as a draft in its mailbox.
  */
 export function ComposerDialog({
@@ -75,7 +75,7 @@ export function ComposerDialog({
   const { account } = useAppSession();
   const can = useMailboxAbility(mailboxes?.providers);
   const refresh = useRefreshMail();
-  const discard = useDeleteMessage();
+  const discard = useDeleteEmail();
 
   // An answer, a forward or a draft stays in its mailbox: its headers and files are there.
   const locked = initial.replyTo !== null || initial.forwardOf !== null || initial.draft !== null;

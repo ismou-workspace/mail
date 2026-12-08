@@ -3,11 +3,11 @@ import { escapeHtml } from '../composer/compose';
 export interface HtmlOptions {
   /** Remote pictures show (through the mail server); otherwise they are held back. */
   remote: boolean;
-  /** Where a picture of the message itself (`cid:`) loads from. */
+  /** Where a picture of the email itself (`cid:`) loads from. */
   inline: (contentId: string) => string | undefined;
   /** Where a remote picture loads from: the mail server's proxy. */
   remoteUrl: (url: string) => string;
-  /** The page's origin: the only one the message may load from. */
+  /** The page's origin: the only one the email may load from. */
   origin: string;
 }
 
@@ -84,7 +84,7 @@ export function prepareHtml(source: string, options: HtmlOptions): PreparedHtml 
   };
 }
 
-/** A message without HTML: its text, as written. */
+/** An email without HTML: its text, as written. */
 export function textDocument(text: string, origin: string): string {
   const linked = escapeHtml(text).replace(
     /\bhttps?:\/\/[^\s<>"]+/g,

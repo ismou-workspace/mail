@@ -13,7 +13,7 @@ const SECRET_HINT_LENGTH = 4;
 /** The name a server without one yet uses (its self-signed certificate's, its EHLO's). */
 const UNNAMED_HOST = 'localhost';
 
-export const DEFAULT_MAX_MESSAGE_BYTES = 35 * 1024 * 1024;
+export const DEFAULT_MAX_EMAIL_BYTES = 35 * 1024 * 1024;
 export const DEFAULT_DAILY_RECIPIENT_LIMIT = 500;
 /** Asked about each sender by default: free for small servers, refusing no public resolver. */
 export const DEFAULT_BLOCKLISTS = ['bl.spamcop.net'];
@@ -35,7 +35,7 @@ export interface ServerSettings {
   ipv4Only: boolean;
   accountDomains: boolean;
   smtpPort: number;
-  maxMessageBytes: number;
+  maxEmailBytes: number;
   dailyRecipientLimit: number;
   blocklists: string[];
   spamhausKey: string | null;
@@ -100,7 +100,7 @@ export function createServerSettingsService({
       accountDomains: row.accountDomains,
       // As deployed: the host maps port 25 to it.
       smtpPort: defaultSmtpPort,
-      maxMessageBytes: row.maxMessageBytes,
+      maxEmailBytes: row.maxEmailBytes,
       dailyRecipientLimit: row.dailyRecipientLimit,
       blocklists: row.blocklists,
       spamhausKey: open(row.spamhausKey),
@@ -124,7 +124,7 @@ export function createServerSettingsService({
       ipv4Only: settings.ipv4Only,
       accountDomains: settings.accountDomains,
       smtpPort: settings.smtpPort,
-      maxMessageBytes: settings.maxMessageBytes,
+      maxEmailBytes: settings.maxEmailBytes,
       dailyRecipientLimit: settings.dailyRecipientLimit,
       blocklists: settings.blocklists,
       spamhausKey: seal(settings.spamhausKey),
@@ -171,7 +171,7 @@ export function createServerSettingsService({
             ipv4Only: true,
             accountDomains: true,
             smtpPort: defaultSmtpPort,
-            maxMessageBytes: DEFAULT_MAX_MESSAGE_BYTES,
+            maxEmailBytes: DEFAULT_MAX_EMAIL_BYTES,
             dailyRecipientLimit: DEFAULT_DAILY_RECIPIENT_LIMIT,
             blocklists: DEFAULT_BLOCKLISTS,
             spamhausKey: null,
@@ -216,7 +216,7 @@ export function createServerSettingsService({
         smtpPort: settings.smtpPort,
         listening: listener.listening,
         listenError: listener.error,
-        maxMessageBytes: settings.maxMessageBytes,
+        maxEmailBytes: settings.maxEmailBytes,
         dailyRecipientLimit: settings.dailyRecipientLimit,
         spamhausKeyHint: hintOf(settings.spamhausKey),
         rspamdUrl: settings.rspamdUrl,
@@ -262,7 +262,7 @@ export function createServerSettingsService({
         outbound,
         relay,
         accountDomains: input.accountDomains ?? current.accountDomains,
-        maxMessageBytes: input.maxMessageBytes ?? current.maxMessageBytes,
+        maxEmailBytes: input.maxEmailBytes ?? current.maxEmailBytes,
         dailyRecipientLimit: input.dailyRecipientLimit ?? current.dailyRecipientLimit,
         spamhausKey: input.spamhausKey === undefined ? current.spamhausKey : input.spamhausKey,
         rspamdUrl: input.rspamdUrl === undefined ? current.rspamdUrl : input.rspamdUrl,

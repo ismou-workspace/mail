@@ -25,7 +25,7 @@ import {
 import { appPath, fetchJson, fetchNoContent } from '@ismou-workspace/web-kit';
 
 /*
- * The mail app's own API: its server, domains, links and preferences. Mailboxes and messages go
+ * The mail app's own API: its server, domains, links and preferences. Mailboxes and emails go
  * through the core (`@ismou-workspace/app-react`).
  */
 
@@ -46,7 +46,7 @@ export function savePreferences(input: MailPreferencesInput) {
   });
 }
 
-/** A remote picture of a message, fetched by the mail server: the reader's address stays hidden. */
+/** A remote picture of an email, fetched by the mail server: the reader's address stays hidden. */
 export function remoteImageUrl(url: string): string {
   return new URL(
     `${appPath(MAIL_API_PATHS.image)}?url=${encodeURIComponent(url)}`,

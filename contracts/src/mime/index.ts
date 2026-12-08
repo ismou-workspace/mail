@@ -2,8 +2,8 @@
 
 export {
   type ComposedAttachment,
-  type ComposedMessage,
-  type ComposeMessageOptions,
-  composeMessage,
+  type ComposedEmail,
+  type ComposeEmailOptions,
+  composeEmail,
   textOfHtml,
 } from './compose.ts';

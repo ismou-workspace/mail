@@ -1,8 +1,8 @@
 import { dkimSign } from 'mailauth';
-import { prependHeaders } from '../messages/raw-headers';
+import { prependHeaders } from '../emails/raw-headers';
 
-/** The message signed by its domain's key (relaxed canonicalization, RSA-SHA256). */
-export async function signMessage(
+/** The email signed by its domain's key (relaxed canonicalization, RSA-SHA256). */
+export async function signEmail(
   raw: Buffer,
   key: { domain: string; selector: string; privateKey: string },
 ): Promise<Buffer> {
@@ -15,7 +15,7 @@ export async function signMessage(
   });
   if (result.errors.length > 0 || !result.signatures) {
     throw new Error(
-      `The message could not be signed: ${result.errors.map((error) => JSON.stringify(error)).join('; ')}`,
+      `The email could not be signed: ${result.errors.map((error) => JSON.stringify(error)).join('; ')}`,
     );
   }
   return prependHeaders(raw, result.signatures);

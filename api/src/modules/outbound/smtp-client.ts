@@ -77,7 +77,7 @@ function open(target: SmtpTarget): Promise<SMTPConnection> {
   });
 }
 
-/** Sends one message to one server, for the envelope's recipients. */
+/** Sends one email to one server, for the envelope's recipients. */
 export async function smtpSend(
   target: SmtpTarget,
   envelope: { from: string; to: string[] },

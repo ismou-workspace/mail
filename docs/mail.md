@@ -4,26 +4,26 @@ Mail gives each account its mailboxes, read and written in one place: addresses 
 
 ## Mailboxes
 
-- **Hosted.** An address on a verified domain of the server (`source: 'hosted'`). Its messages lie in the app's store (one file each, `MAIL_STORE_PATH`, by default `store/` beside the database), indexed in its database. Administrators create them for any account, and give them owners; on a domain open to everyone, an account creates its own address in **Settings**.
+- **Hosted.** An address on a verified domain of the server (`source: 'hosted'`). Its emails lie in the app's store (one file each, `MAIL_STORE_PATH`, by default `store/` beside the database), indexed in its database. Administrators create them for any account, and give them owners; on a domain open to everyone, an account creates its own address in **Settings**.
 - **Linked.** A mailbox elsewhere, over IMAP and SMTP (`source: 'imap'`). Its servers are found from its address (autoconfig, then the usual names); both are signed in to before it is saved. Its password is sealed in the database. Providers asking for OAuth only (Gmail, Outlook) are named: Gmail is linked through the Google Bridge instead.
 - **Shared.** A mailbox is shared as any entity, through the core: who it is shared with reads it, and may send from it if the share allows it.
 
-A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sender name (shown with its address on what it sends; the sidebar names mailboxes by their address) and its signature. Drafts and sent messages stay in their folder: nothing moves out of Drafts or Sent, nor into them, and a draft is deleted rather than trashed; a draft opens in the composer. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
+A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sender name (shown with its address on what it sends; the sidebar names mailboxes by their address) and its signature. Drafts and sent emails stay in their folder: nothing moves out of Drafts or Sent, nor into them, and a draft is deleted rather than trashed; a draft opens in the composer. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
 
 ## Sending
 
-The mailbox's `send` operation sends a message written at once; a draft is sent by its own `send` operation, maybe later (`at`). Hosted mailboxes queue it:
+The mailbox's `send` operation sends an email written at once; a draft is sent by its own `send` operation, maybe later (`at`). Hosted mailboxes queue it:
 
 - **Directly**, to each recipient domain's MX servers (at most 5, 2 addresses each), over STARTTLS when offered, signed with the domain's DKIM key; or **through a relay** (host, port, security, credentials), as the administrator chooses.
 - Failures are tried again after 5, 10, 20, 40 minutes... up to 8 hours between tries; after 4 hours the sender is told delivery is late, after 5 days it gives up and the sender gets a bounce. Administrators see the queue, retry or cancel an item.
 
 Linked mailboxes send through their own SMTP server, and keep a copy in their sent folder.
 
-The web client holds a message a few seconds before it leaves (**undo**, set in **Settings**).
+The web client holds an email a few seconds before it leaves (**undo**, set in **Settings**).
 
 ## Receiving
 
-The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it). It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the message: a failing sender is flagged), and asks rspamd and ClamAV when they are set: rspamd's `reject` refuses a message, its other verdicts file it as spam; a virus refuses it. A filter that fails lets the message through: filtering never loses mail.
+The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the host mapping 25 to it). It accepts mail for its hosted addresses only (never relays), checks SPF, DKIM and DMARC (shown on the email: a failing sender is flagged), and asks rspamd and ClamAV when they are set: rspamd's `reject` refuses an email, its other verdicts file it as spam; a virus refuses it. A filter that fails lets the email through: filtering never loses mail.
 
 ## Domains
 
@@ -50,7 +50,7 @@ The administration orders the rest from what every administrator looks at to wha
 1. **Mail server**: its checks, run as the page opens (its name resolving straight to it, not through a proxy such as Cloudflare's, which carries no mail; the reverse DNS of its addresses; port 25 of the host leading to it; port 25 open outward or the relay taking the login; its addresses on no blocklist). Its name, and another one when the app's address can't receive mail (behind a proxy).
 2. **Domains** and **Hosted mailboxes**.
 3. **Sending**: straight to each recipient's server, or through a relay where port 25 is closed or reverse DNS can't be set.
-4. **Accounts and limits**: whether accounts set up their own domains, the recipients a mailbox sends to a day, the largest message.
+4. **Accounts and limits**: whether accounts set up their own domains, the recipients a mailbox sends to a day, the largest email.
 5. **Delivery queue**.
 6. **Advanced**: a Spamhaus DQS key, rspamd and ClamAV.
 
@@ -58,7 +58,7 @@ Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 
-A message's HTML shows in a sandboxed frame without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
+An email's HTML shows in a sandboxed frame without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
 
 ## Running it
 

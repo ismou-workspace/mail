@@ -28,7 +28,7 @@ export function useMailboxes() {
   return useEntities(MAILBOX_TYPE_ID, MailboxSchema);
 }
 
-/** The folders of a mailbox (the query key, to refresh them once messages move). */
+/** The folders of a mailbox (the query key, to refresh them once emails move). */
 export const foldersQueryKey = (mailbox: Pick<MailboxEntity, 'providerId' | 'ownerId' | 'id'>) =>
   ['mail', 'folders', entityKey(mailbox)] as const;
 

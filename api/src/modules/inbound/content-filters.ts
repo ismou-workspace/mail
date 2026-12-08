@@ -3,7 +3,7 @@ import { connect } from 'node:net';
 export type SpamVerdict = 'reject' | 'spam' | 'clean';
 
 /**
- * rspamd's verdict on a message (its `/checkv2`): `reject` refuses it, `add header`, `rewrite
+ * rspamd's verdict on an email (its `/checkv2`): `reject` refuses it, `add header`, `rewrite
  * subject` and `soft reject` file it as spam. A failure lets it through: filtering never loses mail.
  */
 export async function rspamdVerdict(

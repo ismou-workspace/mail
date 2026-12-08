@@ -5,17 +5,17 @@ import { join } from 'node:path';
 const SAFE_KEY = /^[a-z0-9-]+$/i;
 
 /**
- * The bytes of the messages the app keeps (and of those it delivers), one file each in the data
+ * The bytes of the emails the app keeps (and of those it delivers), one file each in the data
  * folder: what the database lists, the store holds. A write lands whole or not at all.
  */
-export interface MessageStore {
+export interface EmailStore {
   write(key: string, raw: Uint8Array): Promise<void>;
   read(key: string): Promise<Buffer>;
   /** Deleting what is already gone succeeds. */
   delete(key: string): Promise<void>;
 }
 
-export function createMessageStore(root: string): MessageStore {
+export function createEmailStore(root: string): EmailStore {
   function pathOf(key: string) {
     if (!SAFE_KEY.test(key)) throw new Error(`Not a store key: ${key}`);
     return join(root, key.slice(0, 2), `${key}.eml`);
@@ -35,7 +35,7 @@ export function createMessageStore(root: string): MessageStore {
 }
 
 /** A store in memory (tests). */
-export function createMemoryMessageStore(): MessageStore & { keys(): string[] } {
+export function createMemoryEmailStore(): EmailStore & { keys(): string[] } {
   const files = new Map<string, Buffer>();
   return {
     async write(key, raw) {
@@ -43,7 +43,7 @@ export function createMemoryMessageStore(): MessageStore & { keys(): string[] } 
     },
     async read(key) {
       const raw = files.get(key);
-      if (!raw) throw Object.assign(new Error(`No message ${key}`), { code: 'ENOENT' });
+      if (!raw) throw Object.assign(new Error(`No email ${key}`), { code: 'ENOENT' });
       return raw;
     },
     async delete(key) {

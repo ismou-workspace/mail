@@ -2,15 +2,15 @@ import { entityKey } from '@ismou-workspace/app-react';
 import { toast } from '@ismou-workspace/ui';
 import * as React from 'react';
 import { useMessages } from '../../translations';
+import { useRefreshMail } from '../emails/use-emails';
 import { type MailboxEntity, mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
-import { useRefreshMail } from '../messages/use-messages';
 import { usePreferences } from '../settings/use-preferences';
 import { type ComposeState, emptyCompose } from './compose';
 import { ComposerDialog } from './composer-dialog';
 import { deliver } from './use-send';
 
 interface ComposerApi {
-  /** Opens the composer on a new message (from a mailbox), a reply, a forward or a draft. */
+  /** Opens the composer on a new email (from a mailbox), a reply, a forward or a draft. */
   compose: (state?: ComposeState) => void;
 }
 
@@ -23,8 +23,8 @@ export function useComposer(): ComposerApi {
 }
 
 /**
- * The composer, over every page: one message at a time. Sending closes it and waits the
- * account's undo delay (a toast offers to take it back) before the message goes.
+ * The composer, over every page: one email at a time. Sending closes it and waits the
+ * account's undo delay (a toast offers to take it back) before the email goes.
  */
 export function ComposerProvider({ children }: { children: React.ReactNode }) {
   const t = useMessages().composer;
@@ -97,7 +97,7 @@ export function ComposerProvider({ children }: { children: React.ReactNode }) {
       {children}
       {state && (
         <ComposerDialog
-          // A new message starts afresh; the same one keeps its fields across renders.
+          // A new email starts afresh; the same one keeps its fields across renders.
           key={state.draft ? entityKey(state.draft) : (state.replyTo ?? state.forwardOf ?? 'new')}
           initial={state}
           initialMailbox={mailbox ?? undefined}

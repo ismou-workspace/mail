@@ -1,4 +1,4 @@
-/** Where a message's header ends: the first empty line (its index, and the separator's length). */
+/** Where an email's header ends: the first empty line (its index, and the separator's length). */
 function headerEnd(raw: Buffer): { index: number; length: number } {
   const crlf = raw.indexOf('\r\n\r\n');
   const lf = raw.indexOf('\n\n');
@@ -7,14 +7,14 @@ function headerEnd(raw: Buffer): { index: number; length: number } {
   return { index: raw.length, length: 0 };
 }
 
-/** The message with header lines added on top (`Received`, `Authentication-Results`, DKIM). */
+/** The email with header lines added on top (`Received`, `Authentication-Results`, DKIM). */
 export function prependHeaders(raw: Buffer, headers: string): Buffer {
   if (!headers) return raw;
   const block = headers.endsWith('\n') ? headers : `${headers}\r\n`;
   return Buffer.concat([Buffer.from(block.replace(/\r?\n/g, '\r\n'), 'utf8'), raw]);
 }
 
-/** The message without these headers (and their folded lines): its `Bcc`, before it leaves. */
+/** The email without these headers (and their folded lines): its `Bcc`, before it leaves. */
 export function withoutHeaders(raw: Buffer, names: readonly string[]): Buffer {
   const { index } = headerEnd(raw);
   const head = raw.subarray(0, index).toString('latin1');
@@ -33,7 +33,7 @@ export function withoutHeaders(raw: Buffer, names: readonly string[]): Buffer {
   return Buffer.concat([Buffer.from(kept.join('\r\n'), 'latin1'), raw.subarray(index)]);
 }
 
-/** The header of a message, as text (what a bounce quotes of it). */
+/** The header of an email, as text (what a bounce quotes of it). */
 export function headerText(raw: Buffer): string {
   return raw.subarray(0, headerEnd(raw).index).toString('utf8');
 }

@@ -51,7 +51,7 @@ export interface MailboxDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** What a mailbox sends as: the name with its address, and the signature under each message. */
+/** What a mailbox sends as: the name with its address, and the signature under each email. */
 export function MailboxDialog({ mailbox, open, onOpenChange }: MailboxDialogProps) {
   const t = useMessages().settings.mailbox;
   const id = useId();

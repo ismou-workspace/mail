@@ -1,9 +1,9 @@
 import { type Email, isFolderRole, type MailFolder } from '@ismou-workspace/mail-contracts';
 import { HTTPException } from 'hono/http-exception';
-import type { MailBackend, MessageView } from '../providers/mail-backend';
-import type { FolderRow, MessageRepository, MessageRow } from './message.repository';
+import type { EmailView, MailBackend } from '../providers/mail-backend';
+import type { EmailRepository, EmailRow, FolderRow } from './email.repository';
 
-export function messageOfRow(row: MessageRow): Email {
+export function emailOfRow(row: EmailRow): Email {
   return {
     mailboxId: row.mailboxId,
     folders: [row.folderId],
@@ -33,12 +33,12 @@ export function messageOfRow(row: MessageRow): Email {
   };
 }
 
-export const viewOfRow = (row: MessageRow): MessageView => ({
+export const viewOfRow = (row: EmailRow): EmailView => ({
   id: row.id,
   mailboxId: row.mailboxId,
   createdAt: row.createdAt,
   updatedAt: row.updatedAt,
-  data: messageOfRow(row),
+  data: emailOfRow(row),
 });
 
 const folderOfRow = (row: FolderRow): MailFolder => ({
@@ -51,15 +51,15 @@ const folderOfRow = (row: FolderRow): MailFolder => ({
 });
 
 /**
- * A mailbox whose folders and messages the app keeps (a hosted one): every change is the
+ * A mailbox whose folders and emails the app keeps (a hosted one): every change is the
  * store's. `onlyDrafts`: a linked mailbox's drafts, its one local folder.
  */
 export function createLocalBackend(
   mailboxId: string,
-  repository: MessageRepository,
+  repository: EmailRepository,
 ): MailBackend & {
   folderOf(folder: string): FolderRow | undefined;
-  rowOf(id: string): MessageRow | undefined;
+  rowOf(id: string): EmailRow | undefined;
 } {
   function folderOf(folder: string): FolderRow | undefined {
     if (isFolderRole(folder)) return repository.folderByRole(mailboxId, folder);
@@ -73,7 +73,7 @@ export function createLocalBackend(
     return row;
   }
 
-  function rowOf(id: string): MessageRow | undefined {
+  function rowOf(id: string): EmailRow | undefined {
     const row = repository.find(id);
     return row?.mailboxId === mailboxId ? row : undefined;
   }
@@ -131,7 +131,7 @@ export function createLocalBackend(
       if (row.role !== 'trash' && row.role !== 'spam') {
         throw new HTTPException(400, { message: 'Only the trash and the spam can be emptied.' });
       }
-      await repository.delete(repository.inFolder(row.id).map(({ id: messageId }) => messageId));
+      await repository.delete(repository.inFolder(row.id).map(({ id }) => id));
     },
 
     async list(query) {
@@ -169,7 +169,7 @@ export function createLocalBackend(
 
     async trash(id) {
       const row = rowOf(id);
-      if (!row) throw new HTTPException(404, { message: 'No such message.' });
+      if (!row) throw new HTTPException(404, { message: 'No such email.' });
       const trash = repository.folderByRole(mailboxId, 'trash');
       const folder = repository.findFolder(row.folderId);
       if (!trash || folder?.role === 'trash') {
@@ -180,7 +180,7 @@ export function createLocalBackend(
     },
 
     async deleteForever(id) {
-      if (!rowOf(id)) throw new HTTPException(404, { message: 'No such message.' });
+      if (!rowOf(id)) throw new HTTPException(404, { message: 'No such email.' });
       await repository.delete([id]);
     },
 

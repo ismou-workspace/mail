@@ -10,8 +10,8 @@ import {
   replyCompose,
 } from '../src/features/composer/compose';
 import { formatRecipients, parseRecipients } from '../src/features/composer/recipients';
-import { mergePages, nextPageBefore } from '../src/features/messages/use-messages';
-import { prepareHtml } from '../src/features/reader/message-html';
+import { mergePages, nextPageBefore } from '../src/features/emails/use-emails';
+import { prepareHtml } from '../src/features/reader/email-html';
 
 const access = { permissions: ['read', 'write', 'send', 'share'], via: null } as never;
 
@@ -126,7 +126,7 @@ describe('composing', () => {
     const reply = replyCompose(
       {
         mailbox,
-        message: message('m1', '2026-12-01T10:00:00Z'),
+        email: message('m1', '2026-12-01T10:00:00Z'),
         body: { html: null, text: 'Hi' },
         texts,
       },
@@ -143,7 +143,7 @@ describe('composing', () => {
   it('forwards with its files, and says when a recipient is missing or wrong', () => {
     const forwarded = forwardCompose({
       mailbox,
-      message: message('m1', '2026-12-01T10:00:00Z', {
+      email: message('m1', '2026-12-01T10:00:00Z', {
         subject: 'Fwd: Report',
         attachments: [
           {
@@ -191,8 +191,8 @@ describe('composing', () => {
   });
 });
 
-describe('message pages', () => {
-  it('starts the next page where no provider skips a message, and merges them once', () => {
+describe('email pages', () => {
+  it('starts the next page where no provider skips an email, and merges them once', () => {
     const full = Array.from({ length: 50 }, (_, index) =>
       message(`a${index}`, new Date(Date.UTC(2026, 11, 1, 0, 0, 0) - index * 60_000).toISOString()),
     );

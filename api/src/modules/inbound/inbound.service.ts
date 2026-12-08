@@ -6,8 +6,8 @@ import ipaddr from 'ipaddr.js';
 import { authenticate } from 'mailauth';
 import { type DnsResolver, mailauthResolver } from '../dns/dns-resolver';
 import { blocklistName, blocklistsListing, blocklistsOf } from '../dns/mail-dns';
+import { prependHeaders } from '../emails/raw-headers';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
-import { prependHeaders } from '../messages/raw-headers';
 import type { ServerSettingsService } from '../settings/server-settings.service';
 import { clamdVirus, rspamdVerdict } from './content-filters';
 import { type DeliveryService, hasRoomFor } from './delivery.service';
@@ -18,7 +18,7 @@ export interface Refusal {
   message: string;
 }
 
-export interface IncomingMessage {
+export interface IncomingEmail {
   raw: Buffer;
   ip: string;
   helo: string;
@@ -59,7 +59,7 @@ export interface InboundServiceOptions {
 
 /**
  * What the mail server does with what other servers send: refuses senders on blocklists,
- * addresses it doesn't have, and messages whose domain says to reject them (DMARC), viruses
+ * addresses it doesn't have, and emails whose domain says to reject them (DMARC), viruses
  * and what the spam filter rejects; files the rest in the inbox, or the spam.
  */
 export function createInboundService({
@@ -69,7 +69,7 @@ export function createInboundService({
   dns,
   logger,
   fetch,
-  authenticate: authenticateMessage = authenticate,
+  authenticate: authenticateEmail = authenticate,
   now = () => new Date(),
 }: InboundServiceOptions) {
   return {
@@ -98,14 +98,14 @@ export function createInboundService({
       return mailbox;
     },
 
-    /** Checks, filters and files a message; a refusal otherwise. */
-    async receive(message: IncomingMessage): Promise<Refusal | null> {
+    /** Checks, filters and files an email; a refusal otherwise. */
+    async receive(email: IncomingEmail): Promise<Refusal | null> {
       const current = settings.get();
       const hostname = settings.hostname();
-      const result = await authenticateMessage(message.raw, {
-        ip: message.ip,
-        helo: message.helo,
-        sender: message.envelopeFrom,
+      const result = await authenticateEmail(email.raw, {
+        ip: email.ip,
+        helo: email.helo,
+        sender: email.envelopeFrom,
         mta: hostname,
         resolver: mailauthResolver(dns),
         trustReceived: false,
@@ -115,7 +115,7 @@ export function createInboundService({
       if (dmarcResult === 'fail' && dmarc?.policy === 'reject') {
         return {
           code: 550,
-          message: "5.7.1 The sender's domain asks to reject this message (DMARC).",
+          message: "5.7.1 The sender's domain asks to reject this email (DMARC).",
         };
       }
       const dkimPasses = result.dkim.results.some((entry) => entry.status.result === 'pass');
@@ -125,8 +125,8 @@ export function createInboundService({
         dmarc: resultOf(dmarcResult),
       };
       if (current.clamdAddress) {
-        const virus = await clamdVirus(current.clamdAddress, message.raw);
-        if (virus) return { code: 554, message: `5.7.1 The message carries a virus (${virus}).` };
+        const virus = await clamdVirus(current.clamdAddress, email.raw);
+        if (virus) return { code: 554, message: `5.7.1 The email carries a virus (${virus}).` };
       }
       let spam =
         (dmarcResult === 'fail' && dmarc?.policy === 'quarantine') ||
@@ -134,31 +134,30 @@ export function createInboundService({
       if (current.rspamdUrl) {
         const verdict = await rspamdVerdict(
           current.rspamdUrl,
-          message.raw,
+          email.raw,
           {
-            ip: message.ip,
-            helo: message.helo,
-            from: message.envelopeFrom,
-            recipients: message.envelopeTo,
+            ip: email.ip,
+            helo: email.helo,
+            from: email.envelopeFrom,
+            recipients: email.envelopeTo,
             hostname,
           },
           fetch,
         );
-        if (verdict === 'reject')
-          return { code: 550, message: '5.7.1 The message looks like spam.' };
+        if (verdict === 'reject') return { code: 550, message: '5.7.1 The email looks like spam.' };
         spam ||= verdict === 'spam';
       }
       // Every copy needs room: a full mailbox refuses for itself (the others still get it).
-      const room = message.recipients.filter((mailbox) => hasRoomFor(mailbox, message.raw.length));
+      const room = email.recipients.filter((mailbox) => hasRoomFor(mailbox, email.raw.length));
       if (room.length === 0) return { code: 452, message: '4.2.2 The mailbox is full.' };
       const at = now();
-      const received = `Received: from ${message.helo} ([${message.ip}])\r\n\tby ${hostname} with ESMTP${message.secure ? 'S' : ''} id ${randomUUID()};\r\n\t${at.toUTCString().replace('GMT', '+0000')}\r\n`;
-      const raw = prependHeaders(message.raw, `${result.headers}${received}`);
+      const received = `Received: from ${email.helo} ([${email.ip}])\r\n\tby ${hostname} with ESMTP${email.secure ? 'S' : ''} id ${randomUUID()};\r\n\t${at.toUTCString().replace('GMT', '+0000')}\r\n`;
+      const raw = prependHeaders(email.raw, `${result.headers}${received}`);
       try {
         await delivery.deliver({ raw, mailboxes: room, spam, authentication, receivedAt: at });
       } catch (error) {
-        logger?.error({ err: error }, 'Could not file an incoming message');
-        return { code: 451, message: '4.3.0 The message could not be stored: try again later.' };
+        logger?.error({ err: error }, 'Could not file an incoming email');
+        return { code: 451, message: '4.3.0 The email could not be stored: try again later.' };
       }
       return null;
     },

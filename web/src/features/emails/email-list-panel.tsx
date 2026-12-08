@@ -8,6 +8,7 @@ import {
   ErrorAlert,
   Identity,
   Inline,
+  LetterMark,
   PageHeader,
   RowAction,
   RowList,
@@ -41,36 +42,41 @@ import { useComposer } from '../composer/composer-provider';
 import { displayName } from '../composer/recipients';
 import { useFolderName } from '../mailboxes/folders';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
+import { mailboxOfEmail, useEmailActions } from './use-email-actions';
+import { type EmailEntity, emailBodyQuery, useBulkChange, useEmailList } from './use-emails';
 import { useMailDates } from './use-mail-dates';
 import { useMailLocation } from './use-mail-location';
-import { mailboxOfMessage, useMessageActions } from './use-message-actions';
-import { type EmailEntity, messageBodyQuery, useBulkChange, useMessageList } from './use-messages';
 
-export interface MessageListPanelProps {
+export interface EmailListPanelProps {
   /** The reader is open beside the list. */
   compact: boolean;
 }
 
 /** Who a row names: the sender, or for what the mailbox sent, whom it went to. */
-function counterpart(message: EmailEntity, sentFolder: boolean, t: (names: string) => string) {
-  if (sentFolder || message.data.draft) {
-    return t(message.data.to.map(displayName).join(', '));
+function counterpart(email: EmailEntity, sentFolder: boolean, t: (names: string) => string) {
+  if (sentFolder || email.data.draft) {
+    return t(email.data.to.map(displayName).join(', '));
   }
-  return displayName(message.data.from);
+  return displayName(email.data.from);
+}
+
+/** Whose letter a row's mark shows: the sender, or the first one a sent email went to. */
+function markOf(email: EmailEntity, sentFolder: boolean) {
+  return displayName(sentFolder || email.data.draft ? email.data.to[0] : email.data.from);
 }
 
 /**
- * The list column: the folder's (or the search's, made in the sidebar) title, then its messages,
+ * The list column: the folder's (or the search's, made in the sidebar) title, then its emails,
  * newest first, more of them as people ask; rows picked together take one action. A draft opens
  * in the composer.
  */
-export function MessageListPanel({ compact }: MessageListPanelProps) {
+export function EmailListPanel({ compact }: EmailListPanelProps) {
   const t = useMessages();
   const location = useMailLocation();
   const { account } = useAppSession();
   const mailboxes = useMailboxes();
   const mailbox = mailboxOfKey(mailboxes.data?.entities, location.mailboxKey);
-  const actions = useMessageActions();
+  const actions = useEmailActions();
   const bulk = useBulkChange();
   const folderName = useFolderName();
   const dates = useMailDates();
@@ -82,8 +88,8 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
   const scope = { mailbox, folder: location.folder, search: location.search };
   // A mailbox named in the address but not (or not yet) known: nothing is listed meanwhile.
   const waiting = location.mailboxKey !== null && !mailbox;
-  const list = useMessageList(scope);
-  const messages = waiting ? [] : list.messages;
+  const list = useEmailList(scope);
+  const emails = waiting ? [] : list.emails;
   const folders = mailbox ? actions.folders.get(entityKey(mailbox)) : undefined;
   const folder = folders?.find(
     (item) => item.id === location.folder || item.role === location.folder,
@@ -101,78 +107,80 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
       ? mailbox.data.address
       : t.list.allDescription;
 
-  useMailAssistant({ title, messages: list.data ? messages : undefined, folder: location.folder });
+  useMailAssistant({ title, emails: list.data ? emails : undefined, folder: location.folder });
 
-  const pickedMessages = messages.filter((message) => picked.has(entityKey(message)));
-  const toggle = (message: EmailEntity, checked: boolean) =>
+  const pickedEmails = emails.filter((email) => picked.has(entityKey(email)));
+  const toggle = (email: EmailEntity, checked: boolean) =>
     setPicked((current) => {
       const next = new Set(current);
-      if (checked) next.add(entityKey(message));
-      else next.delete(entityKey(message));
+      if (checked) next.add(entityKey(email));
+      else next.delete(entityKey(email));
       return next;
     });
 
   /** A draft goes back to the composer, its body fetched first. */
-  async function openDraft(message: EmailEntity) {
-    const mailbox = mailboxOfMessage(mailboxes.data?.entities, message);
+  async function openDraft(email: EmailEntity) {
+    const mailbox = mailboxOfEmail(mailboxes.data?.entities, email);
     if (!mailbox) return;
-    const body = await queryClient.fetchQuery(messageBodyQuery(message)).catch(() => undefined);
-    composer.compose(draftCompose(mailbox, message, body));
+    const body = await queryClient.fetchQuery(emailBodyQuery(email)).catch(() => undefined);
+    composer.compose(draftCompose(mailbox, email, body));
   }
 
-  /** One change to the picked messages, mailbox by mailbox. */
+  /** One change to the picked emails, mailbox by mailbox. */
   async function applyToPicked(action: 'read' | 'unread' | 'trash' | 'archive') {
     const groups = new Map<string, EmailEntity[]>();
-    for (const message of pickedMessages) {
-      const key = message.data.mailboxId + message.providerId + message.ownerId;
-      groups.set(key, [...(groups.get(key) ?? []), message]);
+    for (const email of pickedEmails) {
+      const key = email.data.mailboxId + email.providerId + email.ownerId;
+      groups.set(key, [...(groups.get(key) ?? []), email]);
     }
     setPicked(new Set());
     for (const group of groups.values()) {
       const [first] = group;
       if (!first) continue;
-      const owner = mailboxOfMessage(mailboxes.data?.entities, first);
+      const owner = mailboxOfEmail(mailboxes.data?.entities, first);
       if (!owner) continue;
       // Drafts and what was sent stay where they are; a draft trashed is deleted.
-      const movable = group.filter((message) => !actions.contextOf(message).fixed);
-      const drafts = group.filter((message) => actions.contextOf(message).draft);
+      const movable = group.filter((email) => !actions.contextOf(email).fixed);
+      const drafts = group.filter((email) => actions.contextOf(email).draft);
       if (action === 'archive') {
         const archive = actions.contextOf(first).roleOf('archive');
         if (archive && movable.length > 0) {
           await bulk.mutateAsync({
             mailbox: owner,
-            messages: movable,
+            emails: movable,
             action: 'move',
             folder: archive.id,
           });
         }
       } else if (action === 'trash') {
-        const trashed = group.filter((message) => !drafts.includes(message));
+        const trashed = group.filter((email) => !drafts.includes(email));
         if (trashed.length > 0) {
-          await bulk.mutateAsync({ mailbox: owner, messages: trashed, action: 'trash' });
+          await bulk.mutateAsync({ mailbox: owner, emails: trashed, action: 'trash' });
         }
-        const deletable = drafts.filter((message) => actions.contextOf(message).deletable);
+        const deletable = drafts.filter((email) => actions.contextOf(email).deletable);
         if (deletable.length > 0) {
-          await bulk.mutateAsync({ mailbox: owner, messages: deletable, action: 'delete' });
+          await bulk.mutateAsync({ mailbox: owner, emails: deletable, action: 'delete' });
         }
       } else {
-        await bulk.mutateAsync({ mailbox: owner, messages: group, action });
+        await bulk.mutateAsync({ mailbox: owner, emails: group, action });
       }
     }
   }
 
-  function renderRow(message: EmailEntity) {
-    const key = entityKey(message);
-    const context = actions.contextOf(message);
-    const { data } = message;
-    const shared = message.ownerId !== account.id;
+  function renderRow(email: EmailEntity) {
+    const key = entityKey(email);
+    const context = actions.contextOf(email);
+    const { data } = email;
+    const shared = email.ownerId !== account.id;
     const subject = data.subject || t.list.noSubject;
+    const who = counterpart(email, sentFolder, t.list.to) || t.list.unknownSender;
     const target = (
       <>
         <Identity
+          media={<LetterMark name={markOf(email, sentFolder)} />}
           title={
             <Text asChild strong={!data.seen}>
-              <span>{counterpart(message, sentFolder, t.list.to) || t.list.unknownSender}</span>
+              <span>{who}</span>
             </Text>
           }
           badge={
@@ -185,12 +193,9 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
             </Inline>
           }
           description={
-            <>
-              <Text asChild strong={!data.seen}>
-                <span>{subject}</span>
-              </Text>
-              {data.snippet ? ` · ${data.snippet}` : ''}
-            </>
+            <Text asChild strong={!data.seen}>
+              <span>{subject}</span>
+            </Text>
           }
         />
         <RowMeta>
@@ -207,28 +212,28 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
       </>
     );
     return (
-      <EntityMenu key={key} label={t.list.actionsFor(subject)} actions={actions.menuFor(message)}>
+      <EntityMenu key={key} label={t.list.actionsFor(subject)} actions={actions.menuFor(email)}>
         <RowListItem
           selected={
             location.open !== undefined &&
-            location.open.providerId === message.providerId &&
-            location.open.ownerId === message.ownerId &&
-            location.open.messageId === message.id
+            location.open.providerId === email.providerId &&
+            location.open.ownerId === email.ownerId &&
+            location.open.emailId === email.id
           }
         >
           {context.writable && (
             <RowSelect
               label={t.list.pick(subject)}
               checked={picked.has(key)}
-              onCheckedChange={(checked) => toggle(message, checked)}
+              onCheckedChange={(checked) => toggle(email, checked)}
               selecting={picked.size > 0}
             />
           )}
           {data.draft && context.mailbox ? (
-            <RowTarget onClick={() => void openDraft(message)}>{target}</RowTarget>
+            <RowTarget onClick={() => void openDraft(email)}>{target}</RowTarget>
           ) : (
             <RowTarget asChild>
-              <Link to={location.messageTo(message)}>{target}</Link>
+              <Link to={location.emailTo(email)}>{target}</Link>
             </RowTarget>
           )}
           {context.writable && (
@@ -239,7 +244,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
                   size="icon-sm"
                   aria-label={t.actions.archive}
                   title={t.actions.archive}
-                  onClick={() => actions.archive(message)}
+                  onClick={() => actions.archive(email)}
                 >
                   <ArchiveIcon />
                 </Button>
@@ -250,7 +255,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
                   size="icon-sm"
                   aria-label={context.draft ? t.actions.deleteDraft : t.actions.trash}
                   title={context.draft ? t.actions.deleteDraft : t.actions.trash}
-                  onClick={() => actions.trash(message)}
+                  onClick={() => actions.trash(email)}
                 >
                   <TrashIcon />
                 </Button>
@@ -260,7 +265,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
                 size="icon-sm"
                 aria-label={data.seen ? t.actions.markUnread : t.actions.markRead}
                 title={data.seen ? t.actions.markUnread : t.actions.markRead}
-                onClick={() => actions.markSeen(message, !data.seen)}
+                onClick={() => actions.markSeen(email, !data.seen)}
               >
                 {data.seen ? <EnvelopeSimpleIcon /> : <EnvelopeOpenIcon />}
               </Button>
@@ -275,7 +280,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
   function renderBody() {
     if (list.isError) return <ErrorAlert title={t.list.loadFailed} error={list.error} />;
     if (!list.data || waiting) return <RowListSkeleton label={t.list.loading} rows={8} />;
-    if (messages.length === 0) {
+    if (emails.length === 0) {
       return location.search ? (
         <EmptyState
           icon={<MagnifyingGlassIcon />}
@@ -305,7 +310,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
     return (
       <Stack gap="md">
         <ErrorAlert title={t.actions.failed} error={actions.error ?? bulk.error} />
-        <RowList aria-label={title}>{messages.map(renderRow)}</RowList>
+        <RowList aria-label={title}>{emails.map(renderRow)}</RowList>
         {list.hasNextPage && (
           <Button
             variant="outline"
@@ -339,7 +344,7 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
           />
         </Stack>
       </div>
-      {/* Its messages end past the assistant's composer, when one floats over the panels. */}
+      {/* Its emails end past the assistant's composer, when one floats over the panels. */}
       <div className="min-h-0 flex-1 overflow-y-auto pb-(--frame-clearance)">
         <Stack gap="md" className="px-(--frame-gutter) pb-10">
           {unavailable.map((provider) => (
@@ -351,8 +356,8 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
         </Stack>
       </div>
       <SelectionBar
-        count={pickedMessages.length}
-        label={t.list.picked(pickedMessages.length)}
+        count={pickedEmails.length}
+        label={t.list.picked(pickedEmails.length)}
         onClear={() => setPicked(new Set())}
       >
         <Button variant="ghost" size="sm" onClick={() => applyToPicked('read')}>

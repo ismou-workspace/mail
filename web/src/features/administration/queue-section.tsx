@@ -10,7 +10,7 @@ import {
   Text,
 } from '@ismou-workspace/ui';
 import { useMessages } from '../../translations';
-import { useMailDates } from '../messages/use-mail-dates';
+import { useMailDates } from '../emails/use-mail-dates';
 import { useCancelQueueItem, useQueue, useRetryQueueItem } from './use-administration';
 
 const stateVariant = {

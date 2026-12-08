@@ -47,7 +47,7 @@ import { type FormEvent, useId, useState } from 'react';
 import { useDebounce } from 'use-debounce';
 import { useMessages } from '../../translations';
 import { useDomains } from '../domains/use-domains';
-import { useFileSize } from '../messages/use-mail-dates';
+import { useFileSize } from '../emails/use-mail-dates';
 import {
   useCreateHostedMailbox,
   useDeleteHostedMailbox,

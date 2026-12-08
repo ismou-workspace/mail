@@ -1,25 +1,25 @@
 import type { CoreActivityClient } from '@ismou-workspace/app-server';
 import {
-  MAIL_MAX_MESSAGE_BYTES,
+  MAIL_MAX_EMAIL_BYTES,
   MAIL_RECIPIENTS_MAX,
   type MailSendResult,
   type ParsedMailDraft,
 } from '@ismou-workspace/mail-contracts';
-import { type ComposedAttachment, composeMessage } from '@ismou-workspace/mail-contracts/mime';
+import { type ComposedAttachment, composeEmail } from '@ismou-workspace/mail-contracts/mime';
 import type { Logger } from '@ismou-workspace/server-kit';
 import { HTTPException } from 'hono/http-exception';
-import { parseImapMessageId } from '../imap/imap-backend';
+import { parseImapEmailId } from '../imap/imap-backend';
 import type { DeliveryService } from '../inbound/delivery.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
 import { deliveryNotice } from '../outbound/notices';
 import type { OutboundService } from '../outbound/outbound.service';
 import { SmtpError, type SmtpTarget, smtpSend } from '../outbound/smtp-client';
 import type { Backends } from '../providers/backends';
-import type { MessageView } from '../providers/mail-backend';
+import type { EmailView } from '../providers/mail-backend';
 import type { ServerSettingsService } from '../settings/server-settings.service';
+import type { EmailRepository, EmailRow } from './email.repository';
+import { attachmentOf, summarize } from './email-parsing';
 import { viewOfRow } from './local-backend';
-import type { MessageRepository, MessageRow } from './message.repository';
-import { attachmentOf, summarize } from './message-parsing';
 import { withoutHeaders } from './raw-headers';
 
 /** Servers that file what they send in the sent folder themselves: appending would copy it twice. */
@@ -31,7 +31,7 @@ const SAVES_SENT_ITSELF = [
 ];
 
 export interface SendingServiceOptions {
-  messages: MessageRepository;
+  emails: EmailRepository;
   mailboxes: MailboxService;
   backends: Backends;
   outbound: OutboundService;
@@ -61,7 +61,7 @@ export interface UploadedFile {
  * mailboxes here, queued for the others), through its SMTP server for a linked one.
  */
 export function createSendingService({
-  messages,
+  emails,
   mailboxes,
   backends,
   outbound,
@@ -73,16 +73,16 @@ export function createSendingService({
   smtp = smtpSend,
   now = () => new Date(),
 }: SendingServiceOptions) {
-  function draftOf(mailbox: MailboxRow, id: string): MessageRow {
-    const row = messages.find(id);
+  function draftOf(mailbox: MailboxRow, id: string): EmailRow {
+    const row = emails.find(id);
     if (!row || row.mailboxId !== mailbox.id)
-      throw new HTTPException(404, { message: 'No such message.' });
+      throw new HTTPException(404, { message: 'No such email.' });
     if (!row.draft)
       throw new HTTPException(400, { message: 'Only a draft can be changed or sent.' });
     return row;
   }
 
-  /** The files a draft keeps: its own (or the forwarded message's), by attachment id. */
+  /** The files a draft keeps: its own (or the forwarded email's), by attachment id. */
   async function keptAttachments(
     mailbox: MailboxRow,
     sources: readonly (string | null)[],
@@ -99,7 +99,7 @@ export function createSendingService({
       for (const summary of view.data.attachments) {
         if (!wanted.has(summary.id)) continue;
         const content =
-          'attachment' in backend && parseImapMessageId(source)
+          'attachment' in backend && parseImapEmailId(source)
             ? await backend.attachment(source, summary.id)
             : await backend
                 .raw(source)
@@ -124,7 +124,7 @@ export function createSendingService({
       draft: ParsedMailDraft,
       files: readonly UploadedFile[],
       existingId?: string,
-    ): Promise<MessageView> {
+    ): Promise<EmailView> {
       const from = draft.from.toLowerCase();
       if (!mailboxes.sendingAddresses(mailbox).includes(from)) {
         throw new HTTPException(400, {
@@ -138,7 +138,7 @@ export function createSendingService({
       const backend = backends.of(mailbox);
       const answered = draft.replyTo ? await backend.read(draft.replyTo) : undefined;
       if (draft.replyTo && !answered) {
-        throw new HTTPException(400, { message: 'The message it answers is not in this mailbox.' });
+        throw new HTTPException(400, { message: 'The email it answers is not in this mailbox.' });
       }
       const attachments = [
         ...(await keptAttachments(
@@ -152,7 +152,7 @@ export function createSendingService({
           content: file.bytes,
         })),
       ];
-      const composed = await composeMessage({
+      const composed = await composeEmail({
         draft: { ...draft, from },
         fromName: mailbox.name,
         replyHeaders: answered
@@ -163,12 +163,12 @@ export function createSendingService({
         keepBcc: true,
         date: now(),
       });
-      if (composed.raw.length > MAIL_MAX_MESSAGE_BYTES) {
-        throw new HTTPException(413, { message: 'The message is larger than 35 MB.' });
+      if (composed.raw.length > MAIL_MAX_EMAIL_BYTES) {
+        throw new HTTPException(413, { message: 'The email is larger than 35 MB.' });
       }
-      const drafts = messages.folderByRole(mailbox.id, 'drafts');
+      const drafts = emails.folderByRole(mailbox.id, 'drafts');
       if (!drafts) throw new HTTPException(409, { message: 'This mailbox has no drafts folder.' });
-      const row = await messages.insert({
+      const row = await emails.insert({
         id: existing?.id,
         mailboxId: mailbox.id,
         folderId: drafts.id,
@@ -176,7 +176,7 @@ export function createSendingService({
         summary: await summarize(composed.raw),
         seen: true,
         draft: true,
-        replyToMessage: draft.replyTo,
+        replyToEmail: draft.replyTo,
         forwardOf: draft.forwardOf,
       });
       return viewOfRow(row);
@@ -191,25 +191,25 @@ export function createSendingService({
     ): Promise<MailSendResult> {
       const row = draftOf(mailbox, draftId);
       if (at && at.getTime() > now().getTime() + 30_000) {
-        messages.update(row.id, { scheduledAt: at, scheduledBy: actorId });
+        emails.update(row.id, { scheduledAt: at, scheduledBy: actorId });
         return { id: row.id, state: 'scheduled' };
       }
       return this.sendNow(mailbox, row, actorId);
     },
 
-    async sendNow(mailbox: MailboxRow, row: MessageRow, actorId: string): Promise<MailSendResult> {
+    async sendNow(mailbox: MailboxRow, row: EmailRow, actorId: string): Promise<MailSendResult> {
       const recipients = [
         ...new Set([...row.to, ...row.cc, ...row.bcc].map(({ address }) => address.toLowerCase())),
       ];
       if (recipients.length === 0)
-        throw new HTTPException(400, { message: 'The message has no recipient.' });
+        throw new HTTPException(400, { message: 'The email has no recipient.' });
       const from = row.from?.address.toLowerCase();
       if (!from || !mailboxes.sendingAddresses(mailbox).includes(from)) {
         throw new HTTPException(400, {
           message: 'It can only be sent from the mailbox or one of its aliases.',
         });
       }
-      const raw = await messages.raw(row.id);
+      const raw = await emails.raw(row.id);
       const outgoing = withoutHeaders(raw, ['bcc']);
       let sentId: string;
       if (mailbox.source === 'hosted') {
@@ -233,10 +233,10 @@ export function createSendingService({
             else unknown.push(address);
           }
         }
-        const sent = messages.folderByRole(mailbox.id, 'sent');
+        const sent = emails.folderByRole(mailbox.id, 'sent');
         if (sent) {
-          messages.move(row, sent);
-          messages.update(row.id, {
+          emails.move(row, sent);
+          emails.update(row.id, {
             draft: false,
             seen: true,
             scheduledAt: null,
@@ -246,7 +246,7 @@ export function createSendingService({
           });
           sentId = row.id;
         } else {
-          await messages.delete([row.id]);
+          await emails.delete([row.id]);
           sentId = row.id;
         }
         if (local.length > 0) await delivery.deliver({ raw: signed, mailboxes: local });
@@ -310,22 +310,22 @@ export function createSendingService({
             .imap(mailbox)
             .append('sent', raw, ['\\Seen'])
             .catch((error: unknown) => {
-              logger?.warn({ err: error, mailboxId: mailbox.id }, 'Could not file a sent message');
+              logger?.warn({ err: error, mailboxId: mailbox.id }, 'Could not file a sent email');
               return null;
             });
           if (appended) sentId = appended;
         }
-        await messages.delete([row.id]);
+        await emails.delete([row.id]);
       }
-      if (row.replyToMessage) {
+      if (row.replyToEmail) {
         await backends
           .of(mailbox)
-          .update(row.replyToMessage, { answered: true })
+          .update(row.replyToEmail, { answered: true })
           .catch(() => undefined);
       }
       void activity?.record({
         level: 'info',
-        action: 'mail:message-sent',
+        action: 'mail:email-sent',
         accountId: actorId,
         details: { mailboxId: mailbox.id, recipients: recipients.length },
       });
@@ -334,14 +334,14 @@ export function createSendingService({
 
     /** Sends the drafts whose time came; one failing is left a draft, unscheduled. */
     async sendScheduled(): Promise<void> {
-      for (const row of messages.scheduledDue(now())) {
+      for (const row of emails.scheduledDue(now())) {
         const mailbox = mailboxes.find(row.mailboxId);
         if (!mailbox) continue;
         try {
           await this.sendNow(mailbox, row, row.scheduledBy ?? mailbox.ownerId);
         } catch (error) {
-          messages.update(row.id, { scheduledAt: null, scheduledBy: null });
-          logger?.warn({ err: error, messageId: row.id }, 'A scheduled message could not be sent');
+          emails.update(row.id, { scheduledAt: null, scheduledBy: null });
+          logger?.warn({ err: error, emailId: row.id }, 'A scheduled email could not be sent');
           void activity?.record({
             level: 'warn',
             action: 'mail:delivery-failed',

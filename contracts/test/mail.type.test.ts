@@ -8,7 +8,7 @@ import {
 } from '../src/mail.type.ts';
 
 describe('the mail types', () => {
-  it('share their permissions, so a mailbox share reaches its messages', () => {
+  it('share their permissions, so a mailbox share reaches its emails', () => {
     expect(mailboxType.permissions).toEqual(emailType.permissions);
     expect(emailType.parent).toBe(mailboxType.id);
     expect(mailboxType.permissions.share).toBe('send');
@@ -39,7 +39,7 @@ describe('a draft', () => {
   });
 });
 
-describe('a list of messages', () => {
+describe('a list of emails', () => {
   it('takes 50 by default, at most 100', () => {
     expect(EmailListParamsSchema.parse({}).limit).toBe(50);
     expect(EmailListParamsSchema.safeParse({ limit: '500' }).success).toBe(false);

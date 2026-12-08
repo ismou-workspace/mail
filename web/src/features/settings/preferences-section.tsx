@@ -76,7 +76,7 @@ function SenderLists({ preferences }: { preferences: MailPreferences }) {
   );
 }
 
-/** How the account reads and sends: the delay to take a message back, remote pictures, senders. */
+/** How the account reads and sends: the delay to take an email back, remote pictures, senders. */
 export function PreferencesSection() {
   const t = useMessages().settings.preferences;
   const id = useId();

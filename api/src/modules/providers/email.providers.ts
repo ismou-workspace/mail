@@ -13,26 +13,26 @@ import {
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 import type { Logger } from '@ismou-workspace/server-kit';
 import { HTTPException } from 'hono/http-exception';
+import type { EmailRepository } from '../emails/email.repository';
+import { attachmentOf, bodyOf } from '../emails/email-parsing';
+import { viewOfRow } from '../emails/local-backend';
+import type { SendingService } from '../emails/sending.service';
 import { imapMailboxOf } from '../imap/imap-backend';
 import type { MailboxRow, MailboxService } from '../mailboxes/mailbox.service';
-import { viewOfRow } from '../messages/local-backend';
-import type { MessageRepository } from '../messages/message.repository';
-import { attachmentOf, bodyOf } from '../messages/message-parsing';
-import type { SendingService } from '../messages/sending.service';
 import type { Backends } from './backends';
 import { fixedFolderRules } from './fixed-folders';
-import type { ListQuery, MessageView } from './mail-backend';
+import type { EmailView, ListQuery } from './mail-backend';
 import { reachMailbox } from './mailbox.providers';
 import { draftOfInput, isMultipart, jsonOf, parseOrRefuse, requireMethod } from './provider-input';
 
 /** Types a browser shows inline safely: pictures without scripts. */
 const INLINE_TYPES = new Set(['image/png', 'image/jpeg', 'image/gif', 'image/webp']);
 
-export interface MessageProvidersOptions {
+export interface EmailProvidersOptions {
   appId: string;
   appUrl: string;
   mailboxes: MailboxService;
-  messages: MessageRepository;
+  emails: EmailRepository;
   backends: Backends;
   sending: () => SendingService;
   logger?: Logger;
@@ -41,17 +41,17 @@ export interface MessageProvidersOptions {
 const contentDisposition = (kind: 'inline' | 'attachment', name: string) =>
   `${kind}; filename="${name.replace(/[^\x20-\x7e]|["\\]/g, '_')}"; filename*=UTF-8''${encodeURIComponent(name)}`;
 
-/** The app's messages (hosted mailboxes', linked ones'), provided as `mail.email`. */
-export function createMessageProviders({
+/** The app's emails (hosted mailboxes', linked ones'), provided as `mail.email`. */
+export function createEmailProviders({
   appId,
   appUrl,
   mailboxes,
-  messages,
+  emails,
   backends,
   sending,
   logger,
-}: MessageProvidersOptions): Record<string, TypeProvider> {
-  function toEntity(view: MessageView, ownerId: string): ProviderEntity {
+}: EmailProvidersOptions): Record<string, TypeProvider> {
+  function toEntity(view: EmailView, ownerId: string): ProviderEntity {
     return {
       id: view.id,
       parentId: view.mailboxId,
@@ -65,35 +65,35 @@ export function createMessageProviders({
     };
   }
 
-  /** The mailbox a message id lies in, as the call reaches it. */
-  function mailboxOfMessage(call: ProviderCall, id: string): MailboxRow {
-    const mailboxId = imapMailboxOf(id) ?? messages.find(id)?.mailboxId;
+  /** The mailbox an email id lies in, as the call reaches it. */
+  function mailboxOfEmail(call: ProviderCall, id: string): MailboxRow {
+    const mailboxId = imapMailboxOf(id) ?? emails.find(id)?.mailboxId;
     const row = mailboxId ? mailboxes.find(mailboxId) : undefined;
     if (!row || row.ownerId !== call.ownerId)
-      throw new HTTPException(404, { message: 'No such message.' });
+      throw new HTTPException(404, { message: 'No such email.' });
     if (call.within) {
       const reached =
         (call.within.type === MAILBOX_TYPE_ID && call.within.id === row.id) ||
         (call.within.type === EMAIL_TYPE_ID && call.within.id === id);
-      if (!reached) throw new HTTPException(404, { message: 'No such message.' });
+      if (!reached) throw new HTTPException(404, { message: 'No such email.' });
     }
     return row;
   }
 
-  async function readMessage(
+  async function readEmail(
     call: ProviderCall,
     id: string,
-  ): Promise<{ mailbox: MailboxRow; view: MessageView }> {
-    const mailbox = mailboxOfMessage(call, id);
+  ): Promise<{ mailbox: MailboxRow; view: EmailView }> {
+    const mailbox = mailboxOfEmail(call, id);
     const view = await backends.of(mailbox).read(id);
-    if (!view) throw new HTTPException(404, { message: 'No such message.' });
+    if (!view) throw new HTTPException(404, { message: 'No such email.' });
     return { mailbox, view };
   }
 
   async function rawOf(call: ProviderCall, id: string) {
-    const mailbox = mailboxOfMessage(call, id);
+    const mailbox = mailboxOfEmail(call, id);
     const raw = await backends.of(mailbox).raw(id);
-    if (!raw) throw new HTTPException(404, { message: 'No such message.' });
+    if (!raw) throw new HTTPException(404, { message: 'No such email.' });
     return { mailbox, raw };
   }
 
@@ -101,7 +101,7 @@ export function createMessageProviders({
     async list(call, params) {
       const parsed = parseOrRefuse(EmailListParamsSchema, params);
       if (call.within?.type === EMAIL_TYPE_ID) {
-        const { view } = await readMessage(call, call.within.id).catch(() => ({ view: undefined }));
+        const { view } = await readEmail(call, call.within.id).catch(() => ({ view: undefined }));
         return view ? [toEntity(view, call.ownerId)] : [];
       }
       let rows = mailboxes.owned(call.ownerId);
@@ -119,14 +119,14 @@ export function createMessageProviders({
       };
       const hosted = rows.filter((row) => row.source === 'hosted');
       const linked = rows.filter((row) => row.source === 'imap');
-      const views: MessageView[] = messages
+      const views: EmailView[] = emails
         .list({ ...query, mailboxIds: hosted.map((row) => row.id) })
         .map(viewOfRow);
       for (const row of linked) {
         try {
           views.push(...(await backends.of(row).list(query)));
         } catch (error) {
-          // One mailbox's server failing hides only its messages, unless it was the one asked for.
+          // One mailbox's server failing hides only its emails, unless it was the one asked for.
           if (linked.length === 1 && hosted.length === 0) throw error;
           logger?.warn({ err: error, mailboxId: row.id }, 'A linked mailbox could not be listed');
         }
@@ -138,7 +138,7 @@ export function createMessageProviders({
     },
 
     async read(call, id) {
-      return toEntity((await readMessage(call, id)).view, call.ownerId);
+      return toEntity((await readEmail(call, id)).view, call.ownerId);
     },
 
     /** A draft, written in a mailbox (multipart: the draft and its files). */
@@ -155,18 +155,18 @@ export function createMessageProviders({
     },
 
     async update(call, id, { parentId, input }) {
-      const mailbox = mailboxOfMessage(call, id);
+      const mailbox = mailboxOfEmail(call, id);
       if (parentId !== undefined && parentId !== mailbox.id) {
-        throw new HTTPException(400, { message: 'A message stays in its mailbox.' });
+        throw new HTTPException(400, { message: 'An email stays in its mailbox.' });
       }
-      if (!input) return toEntity((await readMessage(call, id)).view, call.ownerId);
+      if (!input) return toEntity((await readEmail(call, id)).view, call.ownerId);
       if (isMultipart(input.contentType)) {
         const { draft, files } = await draftOfInput(input);
         return toEntity(await sending().saveDraft(mailbox, draft, files, id), call.ownerId);
       }
       const change = parseOrRefuse(EmailUpdateSchema, await input.json());
       if (change.addFolders?.length || change.removeFolders?.length) {
-        throw new HTTPException(400, { message: 'A message lies in one folder: move it.' });
+        throw new HTTPException(400, { message: 'An email lies in one folder: move it.' });
       }
       if (change.folder !== undefined) {
         await fixedFolderRules(backends.of(mailbox)).move(id, change.folder);
@@ -176,18 +176,18 @@ export function createMessageProviders({
         flagged: change.flagged,
         folder: change.folder,
       });
-      if (!view) throw new HTTPException(404, { message: 'No such message.' });
+      if (!view) throw new HTTPException(404, { message: 'No such email.' });
       return toEntity(view, call.ownerId);
     },
 
     async delete(call, id) {
-      await backends.of(mailboxOfMessage(call, id)).deleteForever(id);
+      await backends.of(mailboxOfEmail(call, id)).deleteForever(id);
     },
 
     async contains(call, ancestor, id) {
       if (ancestor.type !== MAILBOX_TYPE_ID) return false;
       try {
-        return mailboxOfMessage({ ...call, within: undefined }, id).id === ancestor.id;
+        return mailboxOfEmail({ ...call, within: undefined }, id).id === ancestor.id;
       } catch {
         return false;
       }
@@ -206,7 +206,7 @@ export function createMessageProviders({
         requireMethod(request, 'GET');
         const attachmentId = new URL(request.url).searchParams.get('id');
         if (!attachmentId) throw new HTTPException(400, { message: 'Which attachment: `?id=`.' });
-        const mailbox = mailboxOfMessage(call, id);
+        const mailbox = mailboxOfEmail(call, id);
         const backend = backends.of(mailbox);
         const content =
           'attachment' in backend && imapMailboxOf(id)
@@ -238,7 +238,7 @@ export function createMessageProviders({
         return new Response(new Uint8Array(raw), {
           headers: {
             'content-type': 'message/rfc822',
-            'content-disposition': contentDisposition('attachment', 'message.eml'),
+            'content-disposition': contentDisposition('attachment', 'email.eml'),
             'content-length': String(raw.length),
             'x-content-type-options': 'nosniff',
             'cache-control': 'private, no-store',
@@ -248,7 +248,7 @@ export function createMessageProviders({
 
       async [EMAIL_OPERATIONS.send](call, id, request) {
         requireMethod(request, 'POST');
-        const mailbox = mailboxOfMessage(call, id);
+        const mailbox = mailboxOfEmail(call, id);
         const { at } = parseOrRefuse(MailSendRequestSchema, await jsonOf(request));
         const result = await sending().send(mailbox, id, call.actorId, at ? new Date(at) : null);
         return new Response(JSON.stringify(result), {

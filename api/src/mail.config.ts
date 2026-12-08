@@ -22,7 +22,7 @@ const MailEnvironmentSchema = z.object({
   /** Where this server reaches the core directly (the core runs it, on the loopback interface). */
   CORE_INTERNAL_URL: originVariable().optional(),
   DATABASE_PATH: z.string().min(1).default('./data/mail.db'),
-  /** Where the messages lie (one file each); by default, a folder beside the database. */
+  /** Where the emails lie (one file each); by default, a folder beside the database. */
   MAIL_STORE_PATH: z.string().min(1).optional(),
   /**
    * The port the server receives mail on until an administrator sets one (the Docker image's

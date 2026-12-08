@@ -1,27 +1,27 @@
 import { HTTPException } from 'hono/http-exception';
+import type { EmailRepository } from '../emails/email.repository';
+import { createLocalBackend } from '../emails/local-backend';
 import { createImapBackend } from '../imap/imap-backend';
 import type { ImapPool } from '../imap/imap-pool';
 import type { MailboxRow, MailboxService } from '../mailboxes/mailbox.service';
-import { createLocalBackend } from '../messages/local-backend';
-import type { MessageRepository } from '../messages/message.repository';
 
 export type LocalBackend = ReturnType<typeof createLocalBackend>;
 export type ImapBackend = ReturnType<typeof createImapBackend>;
 
 /** Each mailbox's backend: the app's store, or its IMAP server (and the app's store for drafts). */
 export function createBackends({
-  messages,
+  emails,
   mailboxes,
   pool,
 }: {
-  messages: MessageRepository;
+  emails: EmailRepository;
   mailboxes: MailboxService;
   pool: ImapPool;
 }) {
   const unreadCache = new Map<string, number>();
 
   function local(row: MailboxRow): LocalBackend {
-    return createLocalBackend(row.id, messages);
+    return createLocalBackend(row.id, emails);
   }
 
   function imap(row: MailboxRow): ImapBackend {

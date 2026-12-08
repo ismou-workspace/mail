@@ -9,11 +9,11 @@ import { textOfHtml } from '@ismou-workspace/mail-contracts/mime';
 import { type AddressObject, type EmailAddress, type ParsedMail, simpleParser } from 'mailparser';
 
 const SNIPPET_LENGTH = 200;
-/** What search keeps of a message's text. */
+/** What search keeps of an email's text. */
 const SEARCH_TEXT_LENGTH = 100_000;
 
-/** What the app keeps of a message's headers and content, read from its bytes. */
-export interface MessageSummary {
+/** What the app keeps of an email's headers and content, read from its bytes. */
+export interface EmailSummary {
   messageId: string | null;
   inReplyTo: string | null;
   references: string[];
@@ -60,7 +60,7 @@ export function addressesOf(value: AddressObject | AddressObject[] | undefined):
   return (Array.isArray(value) ? value : [value]).flatMap((object) => flatten(object.value));
 }
 
-/** A message's text on one line: what lists show of it. */
+/** An email's text on one line: what lists show of it. */
 export function snippetOf(text: string): string {
   const line = text.replace(/\s+/g, ' ').trim();
   return line.length > SNIPPET_LENGTH ? `${line.slice(0, SNIPPET_LENGTH - 1)}…` : line;
@@ -106,7 +106,7 @@ function firstHeaderLine(parsed: ParsedMail, name: string): string | undefined {
   return line?.slice(line.indexOf(':') + 1);
 }
 
-/** Every attachment of a parsed message: its id is its place among them. */
+/** Every attachment of a parsed email: its id is its place among them. */
 export function attachmentsOf(parsed: ParsedMail): MailAttachment[] {
   return parsed.attachments.map((attachment, index) => ({
     id: String(index),
@@ -122,14 +122,14 @@ export function parseRaw(raw: Uint8Array): Promise<ParsedMail> {
   return simpleParser(Buffer.from(raw), { skipHtmlToText: true, keepCidLinks: true });
 }
 
-/** The text a message reads as: its text part, else its HTML's. */
+/** The text an email reads as: its text part, else its HTML's. */
 export function textOf(parsed: ParsedMail): string {
   if (parsed.text?.trim()) return parsed.text;
   return parsed.html ? textOfHtml(parsed.html) : '';
 }
 
-/** What the app keeps of a message. */
-export async function summarize(raw: Uint8Array): Promise<MessageSummary> {
+/** What the app keeps of an email. */
+export async function summarize(raw: Uint8Array): Promise<EmailSummary> {
   const parsed = await parseRaw(raw);
   const text = textOf(parsed);
   const [sender] = addressesOf(parsed.headers.get('sender') as AddressObject | undefined);
@@ -155,7 +155,7 @@ export async function summarize(raw: Uint8Array): Promise<MessageSummary> {
   };
 }
 
-/** A message's HTML and text, for the reader. */
+/** An email's HTML and text, for the reader. */
 export async function bodyOf(raw: Uint8Array): Promise<MailBody> {
   const parsed = await parseRaw(raw);
   return {
@@ -171,7 +171,7 @@ export interface AttachmentContent {
   inline: boolean;
 }
 
-/** One attachment of a message, by its id (`attachmentsOf`); `undefined` when it has none such. */
+/** One attachment of an email, by its id (`attachmentsOf`); `undefined` when it has none such. */
 export async function attachmentOf(
   raw: Uint8Array,
   id: string,

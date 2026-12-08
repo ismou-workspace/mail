@@ -2,11 +2,11 @@ import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 
 /** Pages of the mail web client. */
 export const MAIL_WEB_PATHS = {
-  /** The messages of a folder (every inbox, unless the query names a mailbox). */
+  /** The emails of a folder (every inbox, unless the query names a mailbox). */
   home: '/',
   /** A mailbox, as other apps link to it: its inbox. */
   mailbox: MAIL_PAGE_PATHS.mailbox,
-  /** The list with one message, of any provider, open in the reader beside it. */
+  /** The list with one email, of any provider, open in the reader beside it. */
   email: MAIL_PAGE_PATHS.email,
   /** The account's mailboxes and preferences. */
   settings: '/settings',
@@ -14,7 +14,7 @@ export const MAIL_WEB_PATHS = {
   administration: '/settings/administration',
 } as const;
 
-/** Query parameters of the list, kept while a message is open, so a refresh restores the screen. */
+/** Query parameters of the list, kept while an email is open, so a refresh restores the screen. */
 export const MAIL_WEB_PARAMS = {
   /** The mailbox listed (`entityKey` of it); every mailbox when left out. */
   mailbox: 'mailbox',

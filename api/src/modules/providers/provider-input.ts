@@ -2,14 +2,14 @@ import type { ProviderInput } from '@ismou-workspace/app-server';
 import {
   MAIL_DRAFT_PART,
   MAIL_FILE_PART,
-  MAIL_MAX_MESSAGE_BYTES,
+  MAIL_MAX_EMAIL_BYTES,
   MailDraftInputSchema,
   type ParsedMailDraft,
 } from '@ismou-workspace/mail-contracts';
 import { uploadTooLarge } from '@ismou-workspace/server-kit';
 import { HTTPException } from 'hono/http-exception';
 import type { z } from 'zod';
-import type { UploadedFile } from '../messages/sending.service';
+import type { UploadedFile } from '../emails/sending.service';
 
 /** What a consumer sent, validated with the type package's schema: a 400 saying what is wrong. */
 export function parseOrRefuse<Schema extends z.ZodType>(
@@ -39,10 +39,10 @@ export function requireMethod(request: Request, method: string): void {
   }
 }
 
-/** Base64 and the multipart envelope make a message's files larger on the way in. */
-const UPLOAD_LIMIT = Math.ceil(MAIL_MAX_MESSAGE_BYTES * 1.1);
+/** Base64 and the multipart envelope make an email's files larger on the way in. */
+const UPLOAD_LIMIT = Math.ceil(MAIL_MAX_EMAIL_BYTES * 1.1);
 
-const TOO_LARGE = 'The message is larger than 35 MB.';
+const TOO_LARGE = 'The email is larger than 35 MB.';
 
 /** A draft and its new files, from a multipart body (`MAIL_DRAFT_PART`, `MAIL_FILE_PART`). */
 export async function draftOf(
@@ -72,7 +72,7 @@ export async function draftOf(
   for (const entry of body.getAll(MAIL_FILE_PART)) {
     if (!(entry instanceof File)) continue;
     total += entry.size;
-    if (total > MAIL_MAX_MESSAGE_BYTES) throw uploadTooLarge(MAIL_MAX_MESSAGE_BYTES, TOO_LARGE);
+    if (total > MAIL_MAX_EMAIL_BYTES) throw uploadTooLarge(MAIL_MAX_EMAIL_BYTES, TOO_LARGE);
     files.push({
       name: entry.name || 'file',
       type: entry.type,
