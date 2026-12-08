@@ -20,6 +20,7 @@ import type { MessageRepository } from '../messages/message.repository';
 import { attachmentOf, bodyOf } from '../messages/message-parsing';
 import type { SendingService } from '../messages/sending.service';
 import type { Backends } from './backends';
+import { fixedFolderRules } from './fixed-folders';
 import type { ListQuery, MessageView } from './mail-backend';
 import { reachMailbox } from './mailbox.providers';
 import { draftOfInput, isMultipart, jsonOf, parseOrRefuse, requireMethod } from './provider-input';
@@ -166,6 +167,9 @@ export function createMessageProviders({
       const change = parseOrRefuse(EmailUpdateSchema, await input.json());
       if (change.addFolders?.length || change.removeFolders?.length) {
         throw new HTTPException(400, { message: 'A message lies in one folder: move it.' });
+      }
+      if (change.folder !== undefined) {
+        await fixedFolderRules(backends.of(mailbox)).move(id, change.folder);
       }
       const view = await backends.of(mailbox).update(id, {
         seen: change.seen,

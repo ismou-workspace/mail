@@ -8,7 +8,7 @@ Mail gives each account its mailboxes, read and written in one place: addresses 
 - **Linked.** A mailbox elsewhere, over IMAP and SMTP (`source: 'imap'`). Its servers are found from its address (autoconfig, then the usual names); both are signed in to before it is saved. Its password is sealed in the database. Providers asking for OAuth only (Gmail, Outlook) are named: Gmail is linked through the Google Bridge instead.
 - **Shared.** A mailbox is shared as any entity, through the core: who it is shared with reads it, and may send from it if the share allows it.
 
-A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sending name and its signature. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
+A mailbox has its folders, with their roles (`inbox`, `sent`, `drafts`, `archive`, `spam`, `trash`), its sender name (shown with its address on what it sends; the sidebar names mailboxes by their address) and its signature. Drafts and sent messages stay in their folder: nothing moves out of Drafts or Sent, nor into them, and a draft is deleted rather than trashed; a draft opens in the composer. Lists ask a folder (an id, or a role) or a search, page by page (`before`, a date); every provider of `mail.email` answers, and the web client merges them.
 
 ## Sending
 
@@ -62,6 +62,6 @@ A message's HTML shows in a sandboxed frame without scripts, forms or frames, un
 
 ## Running it
 
-Installed from the marketplace, the core runs it. On a server of its own: `ghcr.io/ismou-workspace/mail` with `PUBLIC_URL`, `CORE_URL`, a volume on `/data` (database, store and key), and port 25 mapped to `2525`.
+Installed from the marketplace, the core runs it inside its own container: port 25 of the host must lead to port 2525 of that container (the core's `deploy/docker-compose.yml` does; with `docker run`, `-p 25:2525`), or no mail comes in. The administration's checks connect to port 25 of the server's name and tell. On a server of its own: `ghcr.io/ismou-workspace/mail` with `PUBLIC_URL`, `CORE_URL`, a volume on `/data` (database, store and key), and port 25 mapped to `2525`.
 
 `SECRET_KEY` seals passwords and DKIM keys; by default, a file beside the database: back it up with the database.

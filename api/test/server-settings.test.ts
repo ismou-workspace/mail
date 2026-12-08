@@ -3,6 +3,7 @@ import { mailHostOf } from '../src/mail.app';
 import { loadMailConfig } from '../src/mail.config';
 import { proxyOf } from '../src/modules/dns/proxies';
 import { describeCertificate } from '../src/modules/settings/certificate';
+import { checkServer } from '../src/modules/settings/server-checks';
 import { CORE_URL, createMailTest, HOSTNAME } from './support/mail-test-app';
 
 const APP_HOST = 'work.example.org';
@@ -88,5 +89,33 @@ describe('the mail server settings', () => {
     const view = settings.view({ listening: false, error: null });
     expect(view).toMatchObject({ hostnameDetected: false, spamhausKeyHint: '1234' });
     expect(view.relay?.passwordHint).toBeTruthy();
+  });
+
+  it('say whether mail reaches the server: port 25 of its name, answered by it', async () => {
+    const test = await createMailTest();
+    await test.configureServer();
+    const settings = test.services.settings.get();
+    const receiving = async (greeting: string | null, listening = true) =>
+      (
+        await checkServer(settings, {
+          dns: test.dns.resolver,
+          listener: { listening, error: null },
+          canConnect: async () => true,
+          smtpGreeting: async () => greeting,
+          smtpCheck: async () => null,
+        })
+      ).checks.find((check) => check.id === 'listener');
+
+    expect(await receiving(`220 ${HOSTNAME} ESMTP Ismou Mail`)).toMatchObject({ status: 'ok' });
+    // Port 25 leads nowhere: the host doesn't map it to the server.
+    expect(await receiving(null)).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('ports "25:2525"'),
+    });
+    expect(await receiving('220 mx.example.org ESMTP Postfix')).toMatchObject({
+      status: 'error',
+      message: expect.stringContaining('Another server'),
+    });
+    expect(await receiving(null, false)).toMatchObject({ status: 'error' });
   });
 });

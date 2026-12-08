@@ -105,7 +105,7 @@ function MailboxNode({ mailbox, expanded, onExpandedChange, manage }: MailboxNod
         }
       >
         <Link to={location.folderTo(mailbox)} title={mailbox.data.address}>
-          <span className="truncate">{mailbox.data.name || mailbox.data.address}</span>
+          <span className="truncate">{mailbox.data.address}</span>
         </Link>
       </SidebarNavItem>
       {expanded && mailbox.data.status.state === 'error' && (

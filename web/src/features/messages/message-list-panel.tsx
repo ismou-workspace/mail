@@ -16,7 +16,6 @@ import {
   RowMeta,
   RowSelect,
   RowTarget,
-  SearchBox,
   SelectionBar,
   Stack,
   Text,
@@ -31,18 +30,21 @@ import {
   TrashIcon,
   TrayIcon,
 } from '@phosphor-icons/react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
 import { useMailAssistant } from '../assistant/use-mail-assistant';
+import { draftCompose } from '../composer/compose';
+import { useComposer } from '../composer/composer-provider';
 import { displayName } from '../composer/recipients';
 import { useFolderName } from '../mailboxes/folders';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { useMailDates } from './use-mail-dates';
 import { useMailLocation } from './use-mail-location';
 import { mailboxOfMessage, useMessageActions } from './use-message-actions';
-import { type EmailEntity, useBulkChange, useMessageList } from './use-messages';
+import { type EmailEntity, messageBodyQuery, useBulkChange, useMessageList } from './use-messages';
 
 export interface MessageListPanelProps {
   /** The reader is open beside the list. */
@@ -58,8 +60,9 @@ function counterpart(message: EmailEntity, sentFolder: boolean, t: (names: strin
 }
 
 /**
- * The list column: the folder's (or the search's) title, a search, then its messages, newest
- * first, more of them as people ask; rows picked together take one action.
+ * The list column: the folder's (or the search's, made in the sidebar) title, then its messages,
+ * newest first, more of them as people ask; rows picked together take one action. A draft opens
+ * in the composer.
  */
 export function MessageListPanel({ compact }: MessageListPanelProps) {
   const t = useMessages();
@@ -73,7 +76,8 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
   const dates = useMailDates();
   const [now] = useState(() => new Date());
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const [searchText, setSearchText] = useState(location.search);
+  const composer = useComposer();
+  const queryClient = useQueryClient();
 
   const scope = { mailbox, folder: location.folder, search: location.search };
   // A mailbox named in the address but not (or not yet) known: nothing is listed meanwhile.
@@ -108,6 +112,14 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
       return next;
     });
 
+  /** A draft goes back to the composer, its body fetched first. */
+  async function openDraft(message: EmailEntity) {
+    const mailbox = mailboxOfMessage(mailboxes.data?.entities, message);
+    if (!mailbox) return;
+    const body = await queryClient.fetchQuery(messageBodyQuery(message)).catch(() => undefined);
+    composer.compose(draftCompose(mailbox, message, body));
+  }
+
   /** One change to the picked messages, mailbox by mailbox. */
   async function applyToPicked(action: 'read' | 'unread' | 'trash' | 'archive') {
     const groups = new Map<string, EmailEntity[]>();
@@ -121,15 +133,27 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
       if (!first) continue;
       const owner = mailboxOfMessage(mailboxes.data?.entities, first);
       if (!owner) continue;
+      // Drafts and what was sent stay where they are; a draft trashed is deleted.
+      const movable = group.filter((message) => !actions.contextOf(message).fixed);
+      const drafts = group.filter((message) => actions.contextOf(message).draft);
       if (action === 'archive') {
         const archive = actions.contextOf(first).roleOf('archive');
-        if (archive) {
+        if (archive && movable.length > 0) {
           await bulk.mutateAsync({
             mailbox: owner,
-            messages: group,
+            messages: movable,
             action: 'move',
             folder: archive.id,
           });
+        }
+      } else if (action === 'trash') {
+        const trashed = group.filter((message) => !drafts.includes(message));
+        if (trashed.length > 0) {
+          await bulk.mutateAsync({ mailbox: owner, messages: trashed, action: 'trash' });
+        }
+        const deletable = drafts.filter((message) => actions.contextOf(message).deletable);
+        if (deletable.length > 0) {
+          await bulk.mutateAsync({ mailbox: owner, messages: deletable, action: 'delete' });
         }
       } else {
         await bulk.mutateAsync({ mailbox: owner, messages: group, action });
@@ -143,6 +167,45 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
     const { data } = message;
     const shared = message.ownerId !== account.id;
     const subject = data.subject || t.list.noSubject;
+    const target = (
+      <>
+        <Identity
+          title={
+            <Text asChild strong={!data.seen}>
+              <span>{counterpart(message, sentFolder, t.list.to) || t.list.unknownSender}</span>
+            </Text>
+          }
+          badge={
+            <Inline gap="xs">
+              {data.draft && <Badge variant="danger">{t.list.draft}</Badge>}
+              {data.scheduledAt && <Badge variant="info">{t.list.scheduled}</Badge>}
+              {shared && !location.mailboxKey && (
+                <Badge variant="subtle">{context.mailbox?.data.address}</Badge>
+              )}
+            </Inline>
+          }
+          description={
+            <>
+              <Text asChild strong={!data.seen}>
+                <span>{subject}</span>
+              </Text>
+              {data.snippet ? ` · ${data.snippet}` : ''}
+            </>
+          }
+        />
+        <RowMeta>
+          <Inline gap="xs">
+            {data.attachments.some((attachment) => !attachment.inline) && (
+              <PaperclipIcon aria-label={t.list.attachments} />
+            )}
+            {data.flagged && <StarIcon weight="fill" aria-label={t.list.flagged} />}
+            <time dateTime={data.date} title={dates.full(data.date)}>
+              {dates.short(data.date, now)}
+            </time>
+          </Inline>
+        </RowMeta>
+      </>
+    );
     return (
       <EntityMenu key={key} label={t.list.actionsFor(subject)} actions={actions.menuFor(message)}>
         <RowListItem
@@ -161,50 +224,16 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
               selecting={picked.size > 0}
             />
           )}
-          <RowTarget asChild>
-            <Link to={location.messageTo(message)}>
-              <Identity
-                title={
-                  <Text asChild strong={!data.seen}>
-                    <span>
-                      {counterpart(message, sentFolder, t.list.to) || t.list.unknownSender}
-                    </span>
-                  </Text>
-                }
-                badge={
-                  <Inline gap="xs">
-                    {data.draft && <Badge variant="danger">{t.list.draft}</Badge>}
-                    {data.scheduledAt && <Badge variant="info">{t.list.scheduled}</Badge>}
-                    {shared && !location.mailboxKey && (
-                      <Badge variant="subtle">{context.mailbox?.data.address}</Badge>
-                    )}
-                  </Inline>
-                }
-                description={
-                  <>
-                    <Text asChild strong={!data.seen}>
-                      <span>{subject}</span>
-                    </Text>
-                    {data.snippet ? ` · ${data.snippet}` : ''}
-                  </>
-                }
-              />
-              <RowMeta>
-                <Inline gap="xs">
-                  {data.attachments.some((attachment) => !attachment.inline) && (
-                    <PaperclipIcon aria-label={t.list.attachments} />
-                  )}
-                  {data.flagged && <StarIcon weight="fill" aria-label={t.list.flagged} />}
-                  <time dateTime={data.date} title={dates.full(data.date)}>
-                    {dates.short(data.date, now)}
-                  </time>
-                </Inline>
-              </RowMeta>
-            </Link>
-          </RowTarget>
+          {data.draft && context.mailbox ? (
+            <RowTarget onClick={() => void openDraft(message)}>{target}</RowTarget>
+          ) : (
+            <RowTarget asChild>
+              <Link to={location.messageTo(message)}>{target}</Link>
+            </RowTarget>
+          )}
           {context.writable && (
             <RowAction>
-              {context.roleOf('archive') && !context.inRole('archive') && (
+              {context.roleOf('archive') && !context.inRole('archive') && !context.fixed && (
                 <Button
                   variant="ghost"
                   size="icon-sm"
@@ -215,15 +244,17 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
                   <ArchiveIcon />
                 </Button>
               )}
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label={t.actions.trash}
-                title={t.actions.trash}
-                onClick={() => actions.trash(message)}
-              >
-                <TrashIcon />
-              </Button>
+              {(!context.draft || context.deletable) && (
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label={context.draft ? t.actions.deleteDraft : t.actions.trash}
+                  title={context.draft ? t.actions.deleteDraft : t.actions.trash}
+                  onClick={() => actions.trash(message)}
+                >
+                  <TrashIcon />
+                </Button>
+              )}
               <Button
                 variant="ghost"
                 size="icon-sm"
@@ -295,16 +326,16 @@ export function MessageListPanel({ compact }: MessageListPanelProps) {
     <div className="flex h-full min-h-0 flex-col">
       <div className="shrink-0 px-(--frame-gutter) pt-8 pb-6">
         <Stack>
-          <PageHeader title={title} description={compact ? undefined : description} />
-          <SearchBox
-            value={searchText}
-            onValueChange={(value) => {
-              setSearchText(value);
-              if (!value) location.setSearch('');
-            }}
-            onSubmit={(value) => location.setSearch(value)}
-            placeholder={t.list.searchPlaceholder}
-            label={t.list.searchPlaceholder}
+          <PageHeader
+            title={title}
+            description={compact ? undefined : description}
+            actions={
+              location.search ? (
+                <Button variant="outline" size="sm" onClick={() => location.setSearch('')}>
+                  {t.list.clearSearch}
+                </Button>
+              ) : undefined
+            }
           />
         </Stack>
       </div>

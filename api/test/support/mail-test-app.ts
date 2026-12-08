@@ -107,6 +107,7 @@ export async function createMailTest(overrides: Partial<MailAppOptions> = {}) {
     },
     smtpCheck: async () => null,
     canConnect: async () => true,
+    smtpGreeting: async () => `220 ${HOSTNAME} ESMTP Ismou Mail`,
     mtaStsPolicy: async () => ({ policy: { mode: 'none' }, status: 'not_found' }),
     ...overrides,
   });

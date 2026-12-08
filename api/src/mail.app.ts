@@ -36,7 +36,7 @@ import { createBackends } from './modules/providers/backends';
 import { createMailboxProviders } from './modules/providers/mailbox.providers';
 import { createMessageProviders } from './modules/providers/message.providers';
 import { createServerRoutes } from './modules/settings/server.routes';
-import type { canConnect } from './modules/settings/server-checks';
+import type { canConnect, smtpGreeting } from './modules/settings/server-checks';
 import { createServerSettingsService } from './modules/settings/server-settings.service';
 import { createMessageStore, type MessageStore } from './modules/store/message-store';
 
@@ -62,6 +62,8 @@ export interface MailAppOptions {
   smtp?: SmtpSender;
   smtpCheck?: typeof smtpCheck;
   canConnect?: typeof canConnect;
+  /** What port 25 of the server's name greets with (tests answer it). */
+  smtpGreeting?: typeof smtpGreeting;
   mtaStsPolicy?: OutboundServiceOptions['mtaStsPolicy'];
   fetchImage?: typeof fetchRemoteImage;
   /** Receives mail (port from the settings, or this one: 0 in tests). `false`: doesn't (tests). */
@@ -240,6 +242,7 @@ export async function createMailApp(options: MailAppOptions) {
         listener: listenerState,
         requireAdministrator: platform.requireAdministrator,
         canConnect: options.canConnect,
+        smtpGreeting: options.smtpGreeting,
         smtpCheck: options.smtpCheck,
       }),
       createDomainRoutes({

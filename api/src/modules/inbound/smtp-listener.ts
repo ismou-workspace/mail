@@ -1,6 +1,7 @@
 import type { Logger } from '@ismou-workspace/server-kit';
 import { SMTPServer, type SMTPServerSession } from 'smtp-server';
 import type { MailboxRow } from '../mailboxes/mailbox.service';
+import { SMTP_BANNER } from '../settings/server-checks';
 import type { ServerSettings, ServerSettingsService } from '../settings/server-settings.service';
 import type { InboundService, Refusal } from './inbound.service';
 
@@ -51,7 +52,7 @@ export function createSmtpListener({ settings, inbound, logger, port, host }: Sm
   function build(current: ServerSettings): SMTPServer {
     return new SMTPServer({
       name: settings.hostname(),
-      banner: 'Ismou Mail',
+      banner: SMTP_BANNER,
       size: current.maxMessageBytes,
       disabledCommands: ['AUTH'],
       authOptional: true,

@@ -57,6 +57,9 @@ export function mailboxOfMessage(
   );
 }
 
+/** Folders messages stay in: a draft until it is sent, what was sent. Nothing moves in or out. */
+export const FIXED_ROLES: readonly MailFolderRole[] = ['drafts', 'sent'];
+
 /** The folders of every mailbox, by mailbox (`entityKey`). */
 export function useAllFolders(mailboxes: readonly MailboxEntity[] | undefined) {
   const results = useQueries({
@@ -110,7 +113,12 @@ export function useMessageActions() {
       const folder = roleOf(role);
       return folder !== undefined && message.data.folders.includes(folder.id);
     };
-    return { mailbox, list, roleOf, writable, inRole, provider };
+    const draft = message.data.draft || inRole('drafts');
+    /** It stays where it is: a draft, or what was sent. */
+    const fixed = draft || inRole('sent');
+    /** A draft is deleted, never trashed. */
+    const deletable = draft && can(message, emailType, provider, 'delete');
+    return { mailbox, list, roleOf, writable, inRole, provider, draft, fixed, deletable };
   }
 
   const move = (message: EmailEntity, folder: string) => {
@@ -125,12 +133,16 @@ export function useMessageActions() {
       update.mutate({ message, change: { flagged } }),
     move,
     archive: (message: EmailEntity) => {
-      const archive = contextOf(message).roleOf('archive');
-      if (archive) move(message, archive.id);
+      const context = contextOf(message);
+      const archive = context.roleOf('archive');
+      if (archive && !context.fixed) move(message, archive.id);
     },
+    /** To the trash; a draft is deleted. */
     trash: (message: EmailEntity) => {
-      const { mailbox } = contextOf(message);
-      if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'trash' });
+      const { mailbox, draft, deletable } = contextOf(message);
+      if (draft) {
+        if (deletable) remove.mutate(message);
+      } else if (mailbox) bulk.mutate({ mailbox, messages: [message], action: 'trash' });
     },
     deleteForever: (message: EmailEntity) => remove.mutate(message),
     error: update.error ?? bulk.error ?? remove.error,
@@ -162,6 +174,9 @@ export function useMessageActions() {
           onSelect: () => actions.flag(message, !message.data.flagged),
         },
       );
+    }
+    // Drafts and what was sent stay in their folder.
+    if (context.writable && !context.fixed) {
       const archive = context.roleOf('archive');
       if (archive && !context.inRole('archive')) {
         menu.push({
@@ -181,7 +196,7 @@ export function useMessageActions() {
         });
       }
       const spam = context.roleOf('spam');
-      if (spam && !context.inRole('spam') && !message.data.draft) {
+      if (spam && !context.inRole('spam')) {
         menu.push({
           id: 'spam',
           label: t.spam,
@@ -190,7 +205,9 @@ export function useMessageActions() {
         });
       }
       const targets = sortFolders(context.list).filter(
-        (folder) => !message.data.folders.includes(folder.id) && folder.role !== 'drafts',
+        (folder) =>
+          !message.data.folders.includes(folder.id) &&
+          !(folder.role && FIXED_ROLES.includes(folder.role)),
       );
       if (targets.length > 0) {
         menu.push({
@@ -213,7 +230,17 @@ export function useMessageActions() {
         window.location.assign(rawUrl(message));
       },
     });
-    if (context.writable) {
+    if (context.draft) {
+      if (context.deletable) {
+        menu.push({
+          id: 'delete',
+          label: t.deleteDraft,
+          icon: <TrashIcon />,
+          destructive: true,
+          onSelect: () => actions.deleteForever(message),
+        });
+      }
+    } else if (context.writable) {
       const forever =
         (context.inRole('trash') || context.inRole('spam')) &&
         context.mailbox?.data.capabilities.deleteForever &&

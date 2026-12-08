@@ -11,7 +11,7 @@ catalog:
   "@ismou-workspace/test-kit": ^0.5.0
   "@ismou-workspace/translations": ^0.5.4
   "@ismou-workspace/tsconfig": ^0.5.0
-  "@ismou-workspace/ui": ^0.5.5
+  "@ismou-workspace/ui": ^0.5.7
   "@ismou-workspace/web-kit": ^0.5.0
   "@biomejs/biome": 2.6.9
   "@phosphor-icons/react": 2.1.10

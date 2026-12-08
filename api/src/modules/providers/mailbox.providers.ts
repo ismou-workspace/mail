@@ -19,6 +19,7 @@ import type { DomainService } from '../domains/domain.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
 import type { SendingService } from '../messages/sending.service';
 import type { Backends } from './backends';
+import { fixedFolderRules } from './fixed-folders';
 import { draftOf, jsonOf, parseOrRefuse, requireMethod } from './provider-input';
 
 export interface MailboxProvidersOptions {
@@ -217,11 +218,15 @@ export function createMailboxProviders({
         requireMethod(request, 'POST');
         const change = parseOrRefuse(MailBulkChangeSchema, await jsonOf(request));
         const backend = backends.of(reach(call, id));
+        const rules = fixedFolderRules(backend);
         const result: MailBulkResult = { done: [], failed: [] };
         for (const messageId of change.ids) {
           try {
+            if (change.action === 'move' && change.folder)
+              await rules.move(messageId, change.folder);
             switch (change.action) {
               case 'trash':
+                await rules.trash(messageId);
                 await backend.trash(messageId);
                 break;
               case 'delete':

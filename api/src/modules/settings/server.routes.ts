@@ -9,7 +9,7 @@ import { validate } from '@ismou-workspace/server-kit';
 import { Hono } from 'hono';
 import type { DnsResolver } from '../dns/dns-resolver';
 import { smtpCheck } from '../outbound/smtp-client';
-import { canConnect, checkServer } from './server-checks';
+import { canConnect, checkServer, smtpGreeting } from './server-checks';
 import type { ServerSettingsService } from './server-settings.service';
 
 export interface ServerRoutesOptions {
@@ -18,6 +18,7 @@ export interface ServerRoutesOptions {
   listener: () => { listening: boolean; error: string | null };
   requireAdministrator: Platform['requireAdministrator'];
   canConnect?: typeof canConnect;
+  smtpGreeting?: typeof smtpGreeting;
   smtpCheck?: typeof smtpCheck;
 }
 
@@ -28,6 +29,7 @@ export function createServerRoutes({
   listener,
   requireAdministrator,
   canConnect: connectTo = canConnect,
+  smtpGreeting: greetingOf = smtpGreeting,
   smtpCheck: checkSmtp = smtpCheck,
 }: ServerRoutesOptions) {
   return new Hono()
@@ -51,6 +53,7 @@ export function createServerRoutes({
         dns,
         listener: listener(),
         canConnect: connectTo,
+        smtpGreeting: greetingOf,
         smtpCheck: checkSmtp,
       });
       return context.json(checks satisfies MailServerChecks);

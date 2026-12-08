@@ -1,12 +1,11 @@
 import type { MailDomain } from '@ismou-workspace/mail-contracts/api';
 import {
   Alert,
+  AlertAction,
   AlertDescription,
   AlertTitle,
   Button,
   Caption,
-  Checklist,
-  ChecklistItem,
   Dialog,
   DialogContent,
   DialogDescription,
@@ -34,7 +33,6 @@ import {
   CheckIcon,
   CopyIcon,
   DotsThreeIcon,
-  InfoIcon,
   WarningIcon,
 } from '@phosphor-icons/react';
 import { useEffect, useState } from 'react';
@@ -125,21 +123,13 @@ export function DomainSetupDialog({
             <Alert variant="success">
               <CheckCircleIcon />
               <AlertTitle>{t.ready}</AlertTitle>
-              <AlertDescription>
-                <Stack gap="sm">
-                  <Text>{t.readyHint}</Text>
-                  {canCreateAddress && (
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="self-start"
-                      onClick={() => setAddressing(true)}
-                    >
-                      {t.createAddress}
-                    </Button>
-                  )}
-                </Stack>
-              </AlertDescription>
+              {canCreateAddress && (
+                <AlertAction>
+                  <Button variant="outline" size="sm" onClick={() => setAddressing(true)}>
+                    {t.createAddress}
+                  </Button>
+                </AlertAction>
+              )}
             </Alert>
           )}
           {domain.status === 'degraded' && (
@@ -213,13 +203,7 @@ export function DomainSetupDialog({
               </Inline>
             </Inline>
             <DnsRecordsTable records={required} zone={domain.zone} fullNames={fullNames} />
-            <Alert variant="info">
-              <InfoIcon />
-              <AlertTitle>{t.txtTitle}</AlertTitle>
-              <AlertDescription>{t.txtHint}</AlertDescription>
-            </Alert>
             <Caption>{t.zoneHint}</Caption>
-            <Caption>{t.proof}</Caption>
           </Stack>
 
           {optional.length > 0 && (
@@ -236,27 +220,21 @@ export function DomainSetupDialog({
             </Stack>
           )}
 
-          <Stack gap="md">
-            <SectionLabel>{t.server}</SectionLabel>
-            {serverReady ? (
-              <Checklist>
-                <ChecklistItem title={t.serverReady} description={t.serverReadyHint} />
-              </Checklist>
-            ) : (
-              <Alert variant="warning">
-                <WarningIcon />
-                <AlertTitle>{t.serverNotReady}</AlertTitle>
-                <AlertDescription>
-                  {administrator
-                    ? serverRecords
-                        .filter((record) => record.status === 'error')
-                        .map((record) => record.message)
-                        .join(' ')
-                    : t.serverNotReadyHint}
-                </AlertDescription>
-              </Alert>
-            )}
-          </Stack>
+          {/* Only when it isn't: a ready domain already says the rest. */}
+          {!serverReady && (
+            <Alert variant="warning">
+              <WarningIcon />
+              <AlertTitle>{t.serverNotReady}</AlertTitle>
+              <AlertDescription>
+                {administrator
+                  ? serverRecords
+                      .filter((record) => record.status === 'error')
+                      .map((record) => record.message)
+                      .join(' ')
+                  : t.serverNotReadyHint}
+              </AlertDescription>
+            </Alert>
+          )}
 
           {administrator && domain.ownerId === null && (
             <FormField label={t.policy} htmlFor="domain-policy" hint={t.policyHint}>

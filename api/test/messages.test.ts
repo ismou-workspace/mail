@@ -365,6 +365,63 @@ describe('hosted messages', () => {
     expect(await list(test, GRACE, `mailbox=${grace.id}&folder=trash`)).toHaveLength(0);
   });
 
+  it('keep drafts and sent messages in their folder: a draft is deleted, not trashed', async () => {
+    const { test, ada, grace } = await twoMailboxes();
+    const bulk = (body: unknown) =>
+      json<MailBulkResult>(
+        test.provider('POST', providedOperation(MAILBOX_TYPE_ID, ada.id, MAILBOX_OPERATIONS.bulk), {
+          ownerId: ADA,
+          body,
+        }),
+      );
+    const draftOf = (subject: string) =>
+      writeDraft(test, ADA, ada.id, {
+        from: `ada@${DOMAIN}`,
+        to: [{ address: `grace@${DOMAIN}`, name: 'Grace' }],
+        subject,
+        html: '<p>Notes</p>',
+      });
+    const draft = await draftOf('Kept');
+    expect(await bulk({ ids: [draft.id], action: 'move', folder: 'archive' })).toEqual({
+      done: [],
+      failed: [draft.id],
+    });
+    expect(await bulk({ ids: [draft.id], action: 'trash' })).toEqual({
+      done: [],
+      failed: [draft.id],
+    });
+    const moved = await test.provider('PATCH', providedEntity(EMAIL_TYPE_ID, draft.id), {
+      ownerId: ADA,
+      body: { folder: 'inbox' },
+    });
+    expect(moved.status).toBe(400);
+
+    // Sent, it stays in Sent; nothing moves into Drafts or Sent.
+    const sent = await draftOf('Sent');
+    await json<MailSendResult>(sendDraft(test, ADA, sent.id));
+    expect(await bulk({ ids: [sent.id], action: 'move', folder: 'archive' })).toMatchObject({
+      failed: [sent.id],
+    });
+    expect(await bulk({ ids: [sent.id], action: 'trash' })).toMatchObject({ done: [sent.id] });
+    const received = (await list(test, GRACE, `mailbox=${grace.id}&folder=inbox`))[0]?.id ?? '';
+    for (const folder of ['drafts', 'sent']) {
+      const result = await json<MailBulkResult>(
+        test.provider(
+          'POST',
+          providedOperation(MAILBOX_TYPE_ID, grace.id, MAILBOX_OPERATIONS.bulk),
+          { ownerId: GRACE, body: { ids: [received], action: 'move', folder } },
+        ),
+      );
+      expect(result.failed).toEqual([received]);
+    }
+
+    // Deleted, it is gone.
+    expect(await bulk({ ids: [draft.id], action: 'delete' })).toEqual({
+      done: [draft.id],
+      failed: [],
+    });
+  });
+
   it('thread replies with what they answer', async () => {
     const { test, ada, grace } = await inboxOfGrace(['Question']);
     const [question] = await list(test, GRACE, `mailbox=${grace.id}&folder=inbox`);

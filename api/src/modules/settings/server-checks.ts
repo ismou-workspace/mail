@@ -31,10 +31,36 @@ export function canConnect(host: string, port: number, timeoutMs = 7000): Promis
   });
 }
 
+/** What the server listening on its banner says: how it knows itself from another one. */
+export const SMTP_BANNER = 'Ismou Mail';
+
+/** The first line an SMTP server at `host:port` greets with, or `null` when none comes. */
+export function smtpGreeting(host: string, port: number, timeoutMs = 7000): Promise<string | null> {
+  return new Promise((resolve) => {
+    const socket = connect({ host, port });
+    let text = '';
+    let settled = false;
+    const done = (greeting: string | null) => {
+      if (settled) return;
+      settled = true;
+      socket.destroy();
+      resolve(greeting);
+    };
+    socket.setTimeout(timeoutMs, () => done(null));
+    socket.on('data', (chunk: Buffer) => {
+      text += chunk.toString('latin1');
+      if (text.includes('\n')) done(text.split(/\r?\n/)[0] ?? null);
+    });
+    socket.once('error', () => done(null));
+    socket.once('end', () => done(text.trim() || null));
+  });
+}
+
 export interface ServerCheckDependencies {
   dns: DnsResolver;
   listener: { listening: boolean; error: string | null };
   canConnect?: typeof canConnect;
+  smtpGreeting?: typeof smtpGreeting;
   smtpCheck: typeof smtpCheck;
 }
 
@@ -48,6 +74,7 @@ export async function checkServer(
     dns,
     listener,
     canConnect: connectTo = canConnect,
+    smtpGreeting: greetingOf = smtpGreeting,
     smtpCheck: checkSmtp,
   }: ServerCheckDependencies,
 ): Promise<MailServerChecks> {
@@ -176,19 +203,7 @@ export async function checkServer(
     checks.push({ id: 'relay', status: 'skipped', message: 'Mail goes straight to each server.' });
   }
 
-  checks.push(
-    listener.listening
-      ? {
-          id: 'listener',
-          status: 'ok',
-          message: `Listening on port ${settings.smtpPort}: port 25 of the host must lead to it.`,
-        }
-      : {
-          id: 'listener',
-          status: 'error',
-          message: listener.error ?? 'The server does not listen.',
-        },
-  );
+  checks.push(await checkReceiving(settings, listener, addresses.ipv4, proxy, greetingOf));
 
   const blocklists = blocklistsOf(settings);
   if (relay || addresses.ipv4.length === 0 || blocklists.length === 0) {
@@ -215,4 +230,49 @@ export async function checkServer(
   }
 
   return { addresses, checks, checkedAt: new Date().toISOString() };
+}
+
+/**
+ * Whether mail reaches the server: it listens, and port 25 of its name leads to it (asked as
+ * any sender would, from here: its greeting names it, not another server).
+ */
+async function checkReceiving(
+  settings: ServerSettings,
+  listener: { listening: boolean; error: string | null },
+  ipv4: string[],
+  proxy: string | null,
+  greetingOf: typeof smtpGreeting,
+): Promise<Check> {
+  if (!listener.listening) {
+    return {
+      id: 'listener',
+      status: 'error',
+      message: listener.error ?? 'The server does not listen.',
+    };
+  }
+  const mapping = `port 25 of the host must lead to port ${settings.smtpPort}, where the server listens (Docker: ports "25:${settings.smtpPort}" on the container running it)`;
+  const [address] = ipv4;
+  if (!settings.hostname || !address || proxy) {
+    return { id: 'listener', status: 'ok', message: `Listening: ${mapping}.` };
+  }
+  const greeting = await greetingOf(address, 25);
+  if (greeting === null) {
+    return {
+      id: 'listener',
+      status: 'error',
+      message: `Nothing answers on port 25 of ${settings.hostname} (${address}): ${mapping}, and the firewall must let it in. Some home connections block it.`,
+    };
+  }
+  if (!greeting.includes(SMTP_BANNER)) {
+    return {
+      id: 'listener',
+      status: 'error',
+      message: `Another server answers on port 25 of ${settings.hostname} (${address}): "${greeting}". Stop it, or lead port 25 to port ${settings.smtpPort}.`,
+    };
+  }
+  return {
+    id: 'listener',
+    status: 'ok',
+    message: `Port 25 of ${settings.hostname} reaches the server: mail comes in.`,
+  };
 }

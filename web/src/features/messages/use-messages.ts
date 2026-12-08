@@ -194,16 +194,23 @@ export function useMessage(ref: MessageRef) {
 export function useMessageBody(message: EmailEntity | undefined) {
   return useQuery({
     queryKey: ['mail', 'body', message ? entityKey(message) : null],
-    queryFn: ({ signal }) =>
-      fetchJson(
-        entityOperationUrl(entityTarget(message as EmailEntity), EMAIL_OPERATIONS.body),
-        MailBodySchema,
-        { signal },
-      ),
+    queryFn: ({ signal }) => fetchMessageBody(message as EmailEntity, signal),
     enabled: message !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
   });
 }
+
+const fetchMessageBody = (message: EmailEntity, signal: AbortSignal) =>
+  fetchJson(entityOperationUrl(entityTarget(message), EMAIL_OPERATIONS.body), MailBodySchema, {
+    signal,
+  });
+
+/** A message's body, as a query (fetched outside a component: a draft opened from a row). */
+export const messageBodyQuery = (message: EmailEntity) => ({
+  queryKey: ['mail', 'body', entityKey(message)],
+  queryFn: ({ signal }: { signal: AbortSignal }) => fetchMessageBody(message, signal),
+  staleTime: Number.POSITIVE_INFINITY,
+});
 
 /** Where one of a message's attachments downloads (or shows, for an inline picture). */
 export function attachmentUrl(message: EmailEntity, attachmentId: string): string {
