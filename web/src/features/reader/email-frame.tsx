@@ -40,7 +40,7 @@ export function EmailFrame({ html, title }: EmailFrameProps) {
   }, []);
 
   return (
-    <div className="overflow-hidden rounded-md border bg-white">
+    <div className="overflow-hidden rounded-xs border bg-white">
       <iframe
         ref={ref}
         title={title}

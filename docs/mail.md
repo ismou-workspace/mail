@@ -62,7 +62,7 @@ Each section saves its own settings; what it leaves out stays.
 
 ## Reading safely
 
-An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (a light border, a discreet radius) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
+An email's HTML shows as its own page, with no style of ours, in a sandboxed frame (a light border, corners barely rounded) without scripts, forms or frames, under a content security policy letting only its own pictures in. Remote pictures are blocked until asked for: the app fetches them itself (`MAIL_API_PATHS.image`), so senders learn neither the reader's address nor when it reads. **Settings** shows them always, or from chosen senders.
 
 ## Running it
 
