@@ -6,7 +6,7 @@
   "icon": "icon.svg",
   "runtime": 1,
   "bundle": {
-    "url": "https://github.com/ismou-workspace/mail/releases/download/v0.3.0/ismou-mail-0.3.0.tar.gz",
-    "sha256": "8fbc6324ab17da7269b04beef56d63167d8fd179fcad6c4c792860974b7fc250"
+    "url": "https://github.com/ismou-workspace/mail/releases/download/v0.3.1/ismou-mail-0.3.1.tar.gz",
+    "sha256": "d621cdb14996adb668a7cb97fb65e90a0589bafd121059450be35f9fa46abb0c"
   }
 }
