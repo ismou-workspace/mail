@@ -2,9 +2,8 @@
   "id": "mail",
   "name": "Mail",
   "description": "Mailboxes on your own domains, and every other one linked over IMAP or through Gmail.",
-  "version": "0.7.3",
+  "version": "0.7.4",
   "icon": "icon.svg",
-  "core": "0.12.0",
   "format": 2,
   "runtime": 1,
   "bundle": {
