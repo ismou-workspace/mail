@@ -29,7 +29,7 @@ The app runs its own SMTP server: on `MAIL_SMTP_PORT` (`2525` by default, the ho
 
 Every account sets up its own domains in **Settings** (unless administrators keep domains to themselves: **Accounts set up their own domains**, in the administration's **Accounts and limits**), and administrators the platform's in **Settings › Administration**, where they see every domain. Setting one up asks only its name: the app makes everything else, and shows the records to publish in a table, as DNS hosts list them: type, name (short, within its zone, or full), value and priority to copy, what each is for and whether it is found; or all of them as a zone file to import. SPF, DKIM and DMARC are TXT records, even where a DNS host offers an SPF type. Its name servers tell where its DNS is managed (Cloudflare, OVHcloud, GoDaddy, Gandi...): the page links there. While the page is open, the records are checked every 30 seconds (every 10 minutes otherwise), a bar counting those found.
 
-Each domain is checked as Gmail requires of a sender:
+Its records are asked of the domain's own name servers, not through a resolver's caches: what is published shows at once, and every check sees the same thing (a CNAME's target, and every name when those servers can't be reached, are asked as usual). Each domain is checked as Gmail requires of a sender:
 
 - **MX** naming the server's hostname;
 - **SPF** allowing the server's addresses (or the relay);

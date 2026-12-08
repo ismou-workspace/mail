@@ -21,8 +21,12 @@ export interface DnsResolver {
   srv(name: string): Promise<{ name: string; port: number; priority: number }[]>;
   /** A zone's name servers. */
   ns(name: string): Promise<string[]>;
+  /** The name a CNAME record points at. */
+  cname(name: string): Promise<string[]>;
   /** mailauth's resolver: Node's `resolve(name, rrtype)`. */
   raw(name: string, rrtype: string): Promise<unknown>;
+  /** The same questions, asked of these servers (addresses) only: a zone's own, no cache between. */
+  using(servers: string[]): DnsResolver;
 }
 
 /** Whether a DNS failure means the record doesn't exist (as opposed to a failure to ask). */
@@ -44,9 +48,13 @@ export async function orNone<T>(lookup: Promise<T[]>): Promise<T[]> {
 /** Without the trailing dot, in lower case: names compare like this. */
 export const normalizeName = (name: string) => name.replace(/\.$/, '').toLowerCase();
 
-/** The system's resolver, asked anew each time (no cache: checks see changes at once). */
-export function createSystemDnsResolver(): DnsResolver {
-  const resolver = new Resolver({ timeout: 5000, tries: 2 });
+/**
+ * The system's resolver (recursive: its answers may come from caches), or one asking `servers`
+ * only.
+ */
+export function createSystemDnsResolver(servers?: string[]): DnsResolver {
+  const resolver = new Resolver({ timeout: 4000, tries: 2 });
+  if (servers) resolver.setServers(servers);
   return {
     mx: (name) => resolver.resolveMx(name),
     txt: async (name) => (await resolver.resolveTxt(name)).map((parts) => parts.join('')),
@@ -55,7 +63,9 @@ export function createSystemDnsResolver(): DnsResolver {
     reverse: (address) => resolver.reverse(address),
     srv: (name) => resolver.resolveSrv(name),
     ns: (name) => resolver.resolveNs(name),
+    cname: (name) => resolver.resolveCname(name),
     raw: (name, rrtype) => resolver.resolve(name, rrtype as 'TXT'),
+    using: (addresses) => createSystemDnsResolver(addresses),
   };
 }
 

@@ -6,8 +6,28 @@ const missing = (name: string) =>
 
 const key = (name: string) => name.replace(/\.$/, '').toLowerCase();
 
-/** The DNS of a test: records set by hand, every other name missing. */
-export function createFakeDns() {
+const unreachable = (name: string) =>
+  Promise.reject(Object.assign(new Error(`queryTxt ETIMEOUT ${name}`), { code: 'ETIMEOUT' }));
+
+/** A server no one answers at. */
+const silent: DnsResolver = {
+  mx: unreachable,
+  txt: unreachable,
+  a: unreachable,
+  aaaa: unreachable,
+  reverse: unreachable,
+  srv: unreachable,
+  ns: unreachable,
+  cname: unreachable,
+  raw: unreachable,
+  using: () => silent,
+};
+
+/**
+ * The DNS of a test: records set by hand, every other name missing. What it answers is what a
+ * recursive resolver would (its caches included); `server` sets what a name server answers.
+ */
+export function createFakeDns(): FakeDns {
   const txt = new Map<string, string[]>();
   const mx = new Map<string, MxRecord[]>();
   const a = new Map<string, string[]>();
@@ -15,6 +35,8 @@ export function createFakeDns() {
   const ptr = new Map<string, string[]>();
   const srv = new Map<string, { name: string; port: number; priority: number }[]>();
   const ns = new Map<string, string[]>();
+  const cname = new Map<string, string[]>();
+  const servers = new Map<string, FakeDns>();
 
   const answer = <T>(map: Map<string, T[]>, name: string): Promise<T[]> => {
     const found = map.get(key(name));
@@ -29,6 +51,7 @@ export function createFakeDns() {
     reverse: (address) => answer(ptr, reverseName(address)),
     srv: (name) => answer(srv, name),
     ns: (name) => answer(ns, name),
+    cname: (name) => answer(cname, name),
     raw: async (name, rrtype) => {
       switch (rrtype) {
         case 'TXT':
@@ -45,6 +68,10 @@ export function createFakeDns() {
           return missing(name);
       }
     },
+    using: (addresses) => {
+      const server = addresses.map((address) => servers.get(address)).find(Boolean);
+      return server?.resolver ?? silent;
+    },
   };
 
   return {
@@ -58,6 +85,15 @@ export function createFakeDns() {
     setA: (name: string, ...addresses: string[]) => a.set(key(name), addresses),
     setNs: (name: string, ...servers: string[]) => ns.set(key(name), servers),
     setPtr: (address: string, ...names: string[]) => ptr.set(reverseName(address), names),
+    setCname: (name: string, target: string) => cname.set(key(name), [target]),
+    /** The name server at `address`: what it answers, set as on this one. */
+    server: (address: string) => {
+      const existing = servers.get(address);
+      if (existing) return existing;
+      const created = createFakeDns();
+      servers.set(address, created);
+      return created;
+    },
     delete: (name: string) => {
       txt.delete(key(name));
       mx.delete(key(name));
@@ -65,4 +101,14 @@ export function createFakeDns() {
   };
 }
 
-export type FakeDns = ReturnType<typeof createFakeDns>;
+export interface FakeDns {
+  resolver: DnsResolver;
+  setTxt(name: string, ...values: string[]): void;
+  setMx(name: string, ...hosts: string[]): void;
+  setA(name: string, ...addresses: string[]): void;
+  setNs(name: string, ...servers: string[]): void;
+  setPtr(address: string, ...names: string[]): void;
+  setCname(name: string, target: string): void;
+  server(address: string): FakeDns;
+  delete(name: string): void;
+}

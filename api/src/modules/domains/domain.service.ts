@@ -13,7 +13,8 @@ import { HTTPException } from 'hono/http-exception';
 import { getDomain } from 'tldts';
 import type { MailDatabase } from '../../database/mail-database';
 import { dnsHostOf } from '../dns/dns-hosts';
-import { type DnsResolver, orNone } from '../dns/dns-resolver';
+import type { DnsResolver } from '../dns/dns-resolver';
+import { domainDns } from '../dns/domain-dns';
 import type { ServerSettingsService } from '../settings/server-settings.service';
 import { domains } from './domain.entity';
 import { checkDomainRecords, requiredRecordsPass } from './domain-checks';
@@ -132,9 +133,11 @@ export function createDomainService({
       .get();
 
   async function check(row: DomainRow, actorId: string | null): Promise<DomainRow> {
-    const nameServers = await orNone(dns.ns(zoneOf(row.name))).catch(() => row.nameServers ?? []);
+    // Asked of the domain's own name servers: the same answer at every check, no cache between.
+    const own = await domainDns(dns, row.name, zoneOf(row.name));
+    const nameServers = own.nameServers.length > 0 ? own.nameServers : (row.nameServers ?? []);
     const records = await checkDomainRecords(
-      dns,
+      own.resolver,
       {
         name: row.name,
         dkimSelector: row.dkimSelector,

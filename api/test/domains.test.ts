@@ -236,4 +236,36 @@ describe('mail domains', () => {
       (await test.send(grace, 'POST', MAIL_API_PATHS.domains, { name: 'grace.dev' })).status,
     ).toBe(403);
   });
+
+  it('ask the domain’s own name servers, past every cache, the same at each check', async () => {
+    const test = await createMailTest();
+    await test.configureServer();
+    test.dns.setNs('grace.dev', 'ada.ns.cloudflare.com', 'bob.ns.cloudflare.com');
+    test.dns.setA('ada.ns.cloudflare.com', '198.51.100.1');
+    const zone = test.dns.server('198.51.100.1');
+    const domain = await test.services.domains.create({ name: 'grace.dev' }, GRACE);
+
+    // Published at its DNS host: its name servers have the records, while the resolver's caches
+    // still hold none (and keep holding none for the TTL of that answer).
+    for (const record of domain.records) {
+      if (!record.required || record.kind === 'reverse-dns') continue;
+      if (record.type === 'MX') zone.setMx(record.name, record.value);
+      // The DKIM key behind an alias, as some hosts publish it: its target asked as usual.
+      else if (record.kind === 'dkim') {
+        zone.setCname(record.name, 'dkim.keys.example.net');
+        test.dns.setTxt('dkim.keys.example.net', record.value);
+      } else zone.setTxt(record.name, record.value);
+    }
+    for (let check = 0; check < 3; check++) {
+      const checked = await test.services.domains.check(domain.id, GRACE);
+      expect(checked.status).toBe('verified');
+    }
+
+    // Its name servers out of reach (port 53 closed outward): the resolver answers.
+    const other = await test.services.domains.create({ name: 'ada.dev' }, ADA);
+    test.dns.setNs('ada.dev', 'ns1.unreachable.example');
+    test.dns.setA('ns1.unreachable.example', '198.51.100.9');
+    test.publish(other);
+    expect((await test.services.domains.check(other.id, ADA)).status).toBe('verified');
+  });
 });
