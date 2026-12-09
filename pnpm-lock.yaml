@@ -19,8 +19,8 @@ catalogs:
       specifier: ^0.8.2
       version: 0.8.2
     '@ismou-workspace/server-kit':
-      specifier: ^0.6.3
-      version: 0.6.3
+      specifier: ^0.6.4
+      version: 0.6.4
     '@ismou-workspace/test-kit':
       specifier: ^0.5.0
       version: 0.5.0
@@ -166,7 +166,7 @@ importers:
         version: link:../contracts
       '@ismou-workspace/server-kit':
         specifier: 'catalog:'
-        version: 0.6.3(@types/node@26.6.11)
+        version: 0.6.4(@types/node@26.6.11)
       better-sqlite3:
         specifier: 'catalog:'
         version: 13.2.0
@@ -1183,8 +1183,8 @@ packages:
   '@ismou-workspace/contracts@0.8.2':
     resolution: {integrity: sha512-XuebRM8SId3lkRvrYDHQ7TwEAd7cbJZAbPlSJ56IBPjVptHGkLUzyakmJ9xI1rb4IjHsfm82qQJnChh7er1ayQ==}
 
-  '@ismou-workspace/server-kit@0.6.3':
-    resolution: {integrity: sha512-MwEvPq6ziJ095J1G8DSCKCU4pQL66sfOB7FPtUieOrkCPz/dkeybjlS4J0W+jtlX9rvqb2uUUVINXDJGmGfFhw==}
+  '@ismou-workspace/server-kit@0.6.4':
+    resolution: {integrity: sha512-gzJF6QBIlWa4+QUBN8Yx/Svk5sB2iQ3LfCZI/+dgEucG7Eh+BgKlkEyd/NRL9NyOiuKL7DXJaQb98go8Y9NBWg==}
     hasBin: true
 
   '@ismou-workspace/test-kit@0.5.0':
@@ -4885,7 +4885,7 @@ snapshots:
   '@ismou-workspace/app-server@0.6.4(@types/node@26.6.11)(better-sqlite3@13.2.0)':
     dependencies:
       '@ismou-workspace/contracts': 0.8.2
-      '@ismou-workspace/server-kit': 0.6.3(@types/node@26.6.11)
+      '@ismou-workspace/server-kit': 0.6.4(@types/node@26.6.11)
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)
       hono: 4.13.23
       jose: 6.2.19
@@ -4928,7 +4928,7 @@ snapshots:
     dependencies:
       zod: 4.6.7
 
-  '@ismou-workspace/server-kit@0.6.3(@types/node@26.6.11)':
+  '@ismou-workspace/server-kit@0.6.4(@types/node@26.6.11)':
     dependencies:
       '@hono/node-server': 2.1.11(hono@4.13.23)
       '@hono/zod-validator': 0.9.1(hono@4.13.23)(zod@4.6.7)
@@ -4937,6 +4937,7 @@ snapshots:
       drizzle-orm: 0.45.4(better-sqlite3@13.2.0)
       esbuild: 0.28.2
       hono: 4.13.23
+      ipaddr.js: 2.5.0
       pino: 10.4.0
       sharp: 0.35.6(@types/node@26.6.11)
       tar: 7.5.23
