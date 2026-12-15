@@ -1,7 +1,7 @@
 import { AppAccountMenu, AssistantDock, useLauncherApps } from '@ismou-workspace/app-react';
 import { AppFrame, AppIcon, MainAction } from '@ismou-workspace/ui';
 import { PencilSimpleIcon } from '@phosphor-icons/react';
-import { Link, Outlet } from 'react-router';
+import { Link, Outlet, useLocation, useNavigationType } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
 import { emptyCompose } from '../composer/compose';
@@ -10,7 +10,7 @@ import { MailSelectionProvider } from '../emails/mail-selection';
 import { useMailLocation } from '../emails/use-mail-location';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { MailSearchPalette } from '../search/mail-search-palette';
-import { MailNavigation } from './mail-navigation';
+import { MailNavigation, MailSettingsNavigation } from './mail-navigation';
 
 /** Writing a new email, on every page: from the mailbox listed, once there is one. */
 function ComposeAction() {
@@ -32,6 +32,9 @@ function ComposeAction() {
 export function MailLayout() {
   const t = useMessages();
   const apps = useLauncherApps();
+  // A page entered by a link comes from the right, one reached by the history's back from the left.
+  const { pathname } = useLocation();
+  const navigation = useNavigationType();
 
   return (
     <ComposerProvider>
@@ -43,13 +46,16 @@ export function MailLayout() {
           brandLink={<Link to={MAIL_WEB_PATHS.home} />}
           action={<ComposeAction />}
           navigation={<MailNavigation />}
+          sidebarFooter={<MailSettingsNavigation />}
           search={<MailSearchPalette />}
           account={<AppAccountMenu />}
-          assistant={<AssistantDock />}
+          pageKey={pathname}
+          pageDirection={navigation === 'POP' ? 'back' : 'forward'}
           layout="panels"
         >
           <Outlet />
         </AppFrame>
+        <AssistantDock />
       </MailSelectionProvider>
     </ComposerProvider>
   );

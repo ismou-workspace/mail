@@ -291,6 +291,16 @@ export function MailNavigation() {
           <SidebarNavNote>{t.navigation.noMailbox}</SidebarNavNote>
         )}
       </SidebarNavSection>
+    </SidebarNav>
+  );
+}
+
+/** The settings, pinned at the bottom of the sidebar, above the account. */
+export function MailSettingsNavigation() {
+  const t = useMessages();
+  const inSettings = useMatch({ path: MAIL_WEB_PATHS.settings, end: false }) !== null;
+  return (
+    <SidebarNav label={t.navigation.label}>
       <SidebarNavSection>
         <SidebarNavItem asChild icon={<GearSixIcon />} active={inSettings}>
           <Link to={MAIL_WEB_PATHS.settings}>{t.navigation.settings}</Link>
