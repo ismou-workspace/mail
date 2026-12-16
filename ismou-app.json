@@ -8,7 +8,7 @@
   "platform": "0.9.0",
   "runtime": 1,
   "bundle": {
-    "url": "https://github.com/ismou-workspace/mail/releases/download/v0.8.0/ismou-mail-0.8.0.tar.gz",
-    "sha256": "fe7b0571be19b4d6d482ea4570a8aa16aae445212e03a814425d734bb2bd76c7"
+    "url": "https://github.com/ismou-workspace/mail/releases/download/v0.8.1/ismou-mail-0.8.1.tar.gz",
+    "sha256": "d843eba539935e531acba145a647de4c9fe3ef753c44821d4b8621d016a16c4a"
   }
 }
