@@ -9,7 +9,7 @@ catalog:
   "@ismou-workspace/contracts": ^0.9.0
   "@ismou-workspace/server-kit": ^0.6.6
   "@ismou-workspace/test-kit": ^0.5.0
-  "@ismou-workspace/translations": ^0.5.13
+  "@ismou-workspace/translations": ^0.5.14
   "@ismou-workspace/tsconfig": ^0.5.0
   "@ismou-workspace/ui": ^0.7.1
   "@ismou-workspace/web-kit": ^0.5.5
