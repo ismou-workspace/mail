@@ -74,9 +74,8 @@ jobs:
           fi
         env:
           PUBLISHES: ${{ steps.app.outputs.publishes }}
-      - run: pnpm lint
-      - run: pnpm typecheck
-      - run: pnpm test
+      # Lint, types and tests ran on this commit already (ci.yml, or sdk-refresh.yml for a refresh):
+      # a release only builds.
       - run: pnpm build
       - name: Pack the marketplace bundle
         run: pnpm --filter "@ismou-workspace/${{ steps.app.outputs.id }}-api" exec ismou-pack-app .. ../dist --bundle-base "https://github.com/${{ github.repository }}/releases/download/${{ env.TAG }}/"
@@ -109,6 +108,10 @@ jobs:
           # The checkout above: Docker can't fetch a SHA-256 repository either.
           context: .
           push: true
+          # The layers a release shares with the last one (toolchain, fetched packages) come from
+          # the Actions cache.
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
           tags: |
             ghcr.io/${{ github.repository }}:${{ env.TAG }}
             ghcr.io/${{ github.repository }}:latest

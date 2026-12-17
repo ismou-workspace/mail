@@ -49,12 +49,7 @@ jobs:
           git checkout --quiet -B main FETCH_HEAD
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-          registry-url: https://registry.npmjs.org
+      # Before any toolchain is set up (the runner's own Node and npm do): most runs find nothing.
       # For each package of the catalog, the highest version npm has within its range: is it
       # one the lockfile holds?
       - name: Look for releases within the ranges
@@ -88,6 +83,14 @@ jobs:
           }
           console.log(`packages=${newer.join(' ')}`);
           SCRIPT
+      - if: steps.newer.outputs.packages != ''
+        uses: pnpm/action-setup@v4
+      - if: steps.newer.outputs.packages != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+          registry-url: https://registry.npmjs.org
       - if: steps.newer.outputs.packages != ''
         run: pnpm install --frozen-lockfile
       - name: Take them
