@@ -89,18 +89,7 @@ export function unsubscribeOf(value: string | undefined): string | null {
   );
 }
 
-function headerText(parsed: ParsedMail, name: string): string | undefined {
-  const value = parsed.headers.get(name);
-  if (value === undefined) return undefined;
-  if (typeof value === 'string') return value;
-  if (Array.isArray(value)) return value.map(String).join(', ');
-  if (typeof value === 'object' && value !== null && 'text' in value) {
-    return String((value as { text: unknown }).text);
-  }
-  return String(value);
-}
-
-/** The first `Authentication-Results` line: the one the last server (ours) added. */
+/** The first line of a header: for `Authentication-Results`, the one the last server (ours) added. */
 function firstHeaderLine(parsed: ParsedMail, name: string): string | undefined {
   const line = parsed.headerLines.find((header) => header.key === name)?.line;
   return line?.slice(line.indexOf(':') + 1);
@@ -150,7 +139,7 @@ export async function summarize(raw: Uint8Array): Promise<EmailSummary> {
     size: raw.byteLength,
     attachments: attachmentsOf(parsed),
     authentication: authenticationOfHeader(firstHeaderLine(parsed, 'authentication-results')),
-    unsubscribe: unsubscribeOf(headerText(parsed, 'list-unsubscribe')),
+    unsubscribe: unsubscribeOf(firstHeaderLine(parsed, 'list-unsubscribe')),
     text: text.slice(0, SEARCH_TEXT_LENGTH),
   };
 }
