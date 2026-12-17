@@ -16,13 +16,13 @@ The app only assembles `@ismou-workspace/ui` components; anything visual used tw
 
 ## Toolchain
 
-Node 26 LTS (`.node-version`), pnpm 11. On this Windows machine Node 26 isn't the default; run pnpm from PowerShell, prefixing commands with:
+Node 26 LTS (`.node-version`), pnpm 11. On this Windows machine Node 26 isn't the default. In Git Bash, `source ../scripts/env.sh` (the workspace folder's) puts it first, and pnpm works; in PowerShell, prefix commands with:
 
 ```powershell
 $env:PATH="$env:APPDATA\fnm\node-versions\v26.14.0\installation;$env:PATH"
 ```
 
-The Git Bash shell can't run pnpm (its PATH points at the wrong Node): use it for git and file work only.
+The workspace folder also has `scripts/status.sh` (every repository's state), `scripts/ship.sh` (push `main`, then the tag) and `scripts/bump-catalog.sh`; see its `CLAUDE.md`.
 
 ## Commands
 
@@ -38,5 +38,5 @@ The Git Bash shell can't run pnpm (its PATH points at the wrong Node): use it fo
 - Biome also formats Markdown: run `pnpm format` before `pnpm lint`, docs included.
 - Apps never know each other: other apps' entities come through the core. An app may use the entity types another publishes (`@ismou-workspace/<app>-contracts`).
 - The platform's packages come from npm (`@ismou-workspace/*`, versions in `pnpm-workspace.yaml`'s catalog): a change to them goes to the SDK first and is released. `.github/workflows/sdk-refresh.yml` takes releases within the catalog's ranges by itself, hourly, and releases the result as a patch version (calling `release.yml`: a tag pushed with `GITHUB_TOKEN` triggers no workflow), without publishing the entity types again: npm trusted publishing knows `release.yml` only, as the workflow started; a release out of a range is bumped in the catalog by hand.
-- Releasing: set the version in `ismou-app.json` and `contracts/package.json`, commit, then tag it (`v0.2.0`) and push the tag (see `README.md`).
+- Releasing: set the version in `ismou-app.json` and `contracts/package.json`, commit, then tag it (`v0.2.0`) and push the tag (see `README.md`). How a change crosses repositories, and what to check before publishing: the SDK's [releasing](https://github.com/ismou-workspace/sdk/blob/main/docs/conventions/releasing.md).
 - Unlike the platform's other repositories (SHA-256), this one is a SHA-1 repository: its workflows check it out with `--object-format=sha1`.
