@@ -32,3 +32,9 @@ describe('the mailbox’s plain-words operations', () => {
     });
   });
 });
+
+describe('an email’s send operation', () => {
+  it('gives the JSON Schema of its request, when to send', () => {
+    expect(emailType.inputs?.send).toMatchObject({ type: 'object', properties: { at: {} } });
+  });
+});

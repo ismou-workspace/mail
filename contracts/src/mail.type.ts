@@ -577,7 +577,7 @@ export const mailboxType = defineEntityType({
 
 export const emailType = defineEntityType({
   id: EMAIL_TYPE_ID,
-  version: 1,
+  version: 2,
   parent: MAILBOX_TYPE_ID,
   titleFields: ['subject'],
   data: EmailSchema,
@@ -592,6 +592,9 @@ export const emailType = defineEntityType({
     [EMAIL_OPERATIONS.attachment]: 'read',
     [EMAIL_OPERATIONS.raw]: 'read',
     [EMAIL_OPERATIONS.send]: 'send',
+  },
+  inputs: {
+    [EMAIL_OPERATIONS.send]: MailSendRequestSchema.describe('Sends this draft: now, or at `at`.'),
   },
   messages: {
     en: {
