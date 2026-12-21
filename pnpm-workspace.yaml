@@ -6,7 +6,7 @@ packages:
 catalog:
   "@ismou-workspace/app-react": ^0.6.2
   "@ismou-workspace/app-server": ^0.6.5
-  "@ismou-workspace/contracts": ^0.9.2
+  "@ismou-workspace/contracts": ^0.9.3
   "@ismou-workspace/server-kit": ^0.6.6
   "@ismou-workspace/test-kit": ^0.5.0
   "@ismou-workspace/translations": ^0.5.14
