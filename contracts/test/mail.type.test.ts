@@ -17,3 +17,18 @@ describe('a bulk change', () => {
     ).toBe(true);
   });
 });
+
+describe('the mailbox’s plain-words operations', () => {
+  it('give the JSON Schema of their input, and need the permission of what they do', () => {
+    expect(mailboxType.operations['write-draft']).toBe('write');
+    expect(mailboxType.operations['send-message']).toBe('send');
+    expect(mailboxType.inputs?.['send-message']).toMatchObject({
+      type: 'object',
+      properties: {
+        to: { type: 'array' },
+        text: { type: 'string', description: expect.stringContaining('Plain text') },
+        at: { description: expect.stringContaining('ISO 8601') },
+      },
+    });
+  });
+});

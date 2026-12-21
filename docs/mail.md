@@ -20,7 +20,7 @@ The open email's panel heads with its subject on one line (cut short when long) 
 
 ## Sending
 
-The mailbox's `send` operation sends an email written at once; a draft is sent by its own `send` operation, maybe later (`at`). Hosted mailboxes queue it:
+The mailbox's `send` operation sends an email written at once; a draft is sent by its own `send` operation, maybe later (`at`). Consumers that only know what an email says (an assistant) use the mailbox's plain-words operations instead: `write-draft` (permission `write`) saves a draft and `send-message` (permission `send`, maybe at `at`) sends one, each taking JSON (`to`, `cc`, `bcc`, `subject`, `text`, maybe `from` an alias and `replyTo`); Mail fills the sender (the mailbox's address), the HTML (a blank line starts a paragraph) and everything else. Their input schemas are in the type's `inputs`. Hosted mailboxes queue it:
 
 - **Directly**, to each recipient domain's MX servers (at most 5, 2 addresses each), over STARTTLS when offered, signed with the domain's DKIM key; or **through a relay** (host, port, security, credentials), as the administrator chooses.
 - Failures are tried again after 5, 10, 20, 40 minutes... up to 8 hours between tries; after 4 hours the sender is told delivery is late, after 5 days it gives up and the sender gets a bounce. Administrators see the queue (what is still tried, and the recipients not reached yet: a delivered one, or a finished item, no longer shows), retry or cancel an item.

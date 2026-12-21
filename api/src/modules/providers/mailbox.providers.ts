@@ -12,11 +12,14 @@ import {
   MailFolderChangeSchema,
   MailFolderCreationSchema,
   MailFolderRefSchema,
+  MailSendMessageInputSchema,
+  MailWriteInputSchema,
 } from '@ismou-workspace/mail-contracts';
 import { MAIL_PAGE_PATHS } from '@ismou-workspace/mail-contracts/api';
 import { HTTPException } from 'hono/http-exception';
 import type { MailChanges } from '../changes/mail-changes';
 import type { DomainService } from '../domains/domain.service';
+import { draftOfWords } from '../emails/plain-text';
 import type { SendingService } from '../emails/sending.service';
 import { domainOf, type MailboxRow, type MailboxService } from '../mailboxes/mailbox.service';
 import type { Backends } from './backends';
@@ -281,6 +284,22 @@ export function createMailboxProviders({
         const saved = await sending().saveDraft(row, draft, files);
         const result = await sending().send(row, saved.id, call.actorId, null);
         return json(result);
+      },
+      /** An email in plain words, saved as a draft: the sender and the HTML are Mail's to fill. */
+      async [MAILBOX_OPERATIONS.writeDraft](call, id, request) {
+        requireMethod(request, 'POST');
+        const row = reach(call, id);
+        const words = parseOrRefuse(MailWriteInputSchema, await jsonOf(request));
+        const saved = await sending().saveDraft(row, draftOfWords(words, row.address), []);
+        return json({ id: saved.id });
+      },
+      /** The same, sent at once or at `at`. */
+      async [MAILBOX_OPERATIONS.sendMessage](call, id, request) {
+        requireMethod(request, 'POST');
+        const row = reach(call, id);
+        const { at, ...words } = parseOrRefuse(MailSendMessageInputSchema, await jsonOf(request));
+        const saved = await sending().saveDraft(row, draftOfWords(words, row.address), []);
+        return json(await sending().send(row, saved.id, call.actorId, at ? new Date(at) : null));
       },
     },
   };

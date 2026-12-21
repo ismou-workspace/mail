@@ -34,6 +34,13 @@ export const MAILBOX_OPERATIONS = {
    * `MailSendResult`: writes and sends an email at once.
    */
   send: 'send',
+  /**
+   * POST `MailWriteInput` (plain words) → `MailWriteResult`: saves a draft, the sender, the HTML
+   * and the rest filled in. For a consumer that doesn't write emails the way a mail client does.
+   */
+  writeDraft: 'write-draft',
+  /** POST `MailSendMessageInput` (plain words) → `MailSendResult`: writes and sends (or schedules). */
+  sendMessage: 'send-message',
 } as const;
 
 /** The email's own operations. */
@@ -360,6 +367,54 @@ export const MailBulkResultSchema = z.object({
 
 export type MailBulkResult = z.infer<typeof MailBulkResultSchema>;
 
+/**
+ * An email in plain words, for consumers that only say what it holds (an assistant): the sender
+ * is the mailbox's own address unless `from` names one of its aliases, and the text becomes the
+ * HTML (a blank line starts a paragraph).
+ */
+export const MailWriteInputSchema = z.object({
+  to: z
+    .array(z.email().max(320))
+    .max(MAIL_RECIPIENTS_MAX)
+    .default([])
+    .describe('The addresses it goes to.'),
+  cc: z.array(z.email().max(320)).max(MAIL_RECIPIENTS_MAX).default([]),
+  bcc: z.array(z.email().max(320)).max(MAIL_RECIPIENTS_MAX).default([]),
+  subject: z.string().max(1000).default(''),
+  text: z
+    .string()
+    .max(MAIL_MAX_EMAIL_BYTES)
+    .default('')
+    .describe('Plain text: a blank line starts a paragraph. Neither Markdown nor HTML.'),
+  from: z
+    .email()
+    .max(320)
+    .optional()
+    .describe('One of the mailbox’s aliases to send from; left out, its own address.'),
+  replyTo: z
+    .string()
+    .nullable()
+    .default(null)
+    .describe('The id of an email of this mailbox it answers; null for a new conversation.'),
+});
+
+export type MailWriteInput = z.input<typeof MailWriteInputSchema>;
+
+/** A draft saved from plain words: the email, as `mail.email` entity `id` of its mailbox. */
+export const MailWriteResultSchema = z.object({ id: z.string() });
+
+export type MailWriteResult = z.infer<typeof MailWriteResultSchema>;
+
+export const MailSendMessageInputSchema = MailWriteInputSchema.extend({
+  at: z.iso
+    .datetime({ offset: true })
+    .nullable()
+    .default(null)
+    .describe('When to send it (ISO 8601, where the mailbox can schedule); null sends it now.'),
+});
+
+export type MailSendMessageInput = z.input<typeof MailSendMessageInputSchema>;
+
 /** Sending a draft: now, or later (`at`, where the mailbox can `scheduledSend`). */
 export const MailSendRequestSchema = z.object({
   at: z.iso.datetime({ offset: true }).nullable().default(null),
@@ -420,7 +475,7 @@ const PERMISSIONS = { read: null, write: 'read', send: 'write', share: 'send' } 
 
 export const mailboxType = defineEntityType({
   id: MAILBOX_TYPE_ID,
-  version: 1,
+  version: 2,
   parent: null,
   titleFields: ['address'],
   data: MailboxSchema,
@@ -438,6 +493,12 @@ export const mailboxType = defineEntityType({
     [MAILBOX_OPERATIONS.emptyFolder]: 'write',
     [MAILBOX_OPERATIONS.bulk]: 'write',
     [MAILBOX_OPERATIONS.send]: 'send',
+    [MAILBOX_OPERATIONS.writeDraft]: 'write',
+    [MAILBOX_OPERATIONS.sendMessage]: 'send',
+  },
+  inputs: {
+    [MAILBOX_OPERATIONS.writeDraft]: MailWriteInputSchema,
+    [MAILBOX_OPERATIONS.sendMessage]: MailSendMessageInputSchema,
   },
   messages: {
     en: {
@@ -468,6 +529,8 @@ export const mailboxType = defineEntityType({
         'empty-folder': 'Empty the trash or the spam',
         bulk: 'Change many emails',
         send: 'Send emails',
+        'write-draft': 'Save a draft written in plain text',
+        'send-message': 'Send an email written in plain text',
       },
     },
     fr: {
@@ -505,6 +568,8 @@ export const mailboxType = defineEntityType({
         'empty-folder': 'Vider la corbeille ou les spams',
         bulk: 'Modifier plusieurs e-mails',
         send: 'Envoyer des e-mails',
+        'write-draft': 'Enregistrer un brouillon écrit en texte simple',
+        'send-message': 'Envoyer un e-mail écrit en texte simple',
       },
     },
   },
