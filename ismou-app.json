@@ -1,0 +1,7 @@
+{
+  "id": "mail",
+  "name": "Mail",
+  "description": "Mailboxes on your own domains, and every other one connected over IMAP.",
+  "version": "1.0.0",
+  "icon": "icon.svg"
+}

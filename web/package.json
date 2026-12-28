@@ -1,0 +1,43 @@
+{
+  "name": "@ismou-workspace/mail-web",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "typecheck": "tsc --project tsconfig.json",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@ismou-workspace/app-react": "catalog:",
+    "@ismou-workspace/calendar-contracts": "catalog:",
+    "@ismou-workspace/contacts-contracts": "catalog:",
+    "@ismou-workspace/contracts": "catalog:",
+    "@ismou-workspace/drive-contracts": "catalog:",
+    "@ismou-workspace/mail-contracts": "workspace:^",
+    "@ismou-workspace/translations": "catalog:",
+    "@ismou-workspace/ui": "catalog:",
+    "@ismou-workspace/web-kit": "catalog:",
+    "@phosphor-icons/react": "catalog:",
+    "@tanstack/react-query": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:",
+    "react-router": "catalog:",
+    "use-debounce": "catalog:",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@ismou-workspace/tsconfig": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@testing-library/react": "catalog:",
+    "@types/react": "catalog:",
+    "@types/react-dom": "catalog:",
+    "@vitejs/plugin-react": "catalog:",
+    "jsdom": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:"
+  }
+}
