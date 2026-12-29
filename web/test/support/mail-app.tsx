@@ -220,17 +220,16 @@ export interface MailAppOptions {
   /** Email bodies, by email id. */
   bodies?: Record<string, { html: string | null; text: string | null }>;
   path?: string;
-  compact?: boolean;
   /** Answers first: a failure, something slow. */
   intercept?: (request: SentRequest) => Response | Promise<Response> | undefined;
 }
 
-const session = (permissions: DelegablePermission[], compactRows: boolean): AppSessionState => ({
+const session = (permissions: DelegablePermission[]): AppSessionState => ({
   status: 'authenticated',
   appId: 'mail',
   account: accounts[0] as (typeof accounts)[number],
   permissions,
-  preferences: { ...DEFAULT_PREFERENCES, compactRows },
+  preferences: { ...DEFAULT_PREFERENCES },
   administrator: false,
   coreUrl: 'http://core.test/',
 });
@@ -260,7 +259,6 @@ export function renderMailApp({
   permissions = ALL_PERMISSIONS,
   bodies = {},
   path = '/',
-  compact = false,
   intercept,
 }: MailAppOptions = {}) {
   const state = {
@@ -456,7 +454,7 @@ export function renderMailApp({
     const early = intercept?.(request);
     if (early) return early;
     const { method, path: asked, search } = request;
-    if (asked === APP_PROTOCOL_PATHS.session) return json(session(permissions, compact));
+    if (asked === APP_PROTOCOL_PATHS.session) return json(session(permissions));
     if (asked === relayed(CORE_API_PATHS.launcher)) {
       return json({
         entries: [],

@@ -26,7 +26,6 @@ export interface EmailRowProps {
   /** The name of its source when it lives elsewhere. */
   source?: string | undefined;
   starHidden: boolean;
-  compact: boolean;
   current: boolean;
   contacts: ReadonlyMap<string, ContactEntity>;
   selection?: RowSelection | undefined;
@@ -59,7 +58,6 @@ export function EmailRow({
   shared,
   source,
   starHidden,
-  compact,
   current,
   contacts,
   selection,
@@ -124,7 +122,7 @@ export function EmailRow({
           }
         />
       </List>
-      {files.length > 0 && !compact && (
+      {files.length > 0 && (
         <AttachmentChips
           className="pl-16"
           attachments={files.map((file) => ({

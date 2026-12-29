@@ -61,7 +61,7 @@ export function EmailRows({
 }: EmailRowsProps) {
   const t = useMessages();
   const dates = useMailDates();
-  const { preferences, account } = useAppSession();
+  const { account } = useAppSession();
   const contacts = useContactsByAddress();
   const nearEnd = useNearEnd(list);
   const now = new Date();
@@ -91,7 +91,6 @@ export function EmailRows({
         shared={all && mailbox && mailbox.ownerId !== account.id ? mailbox.data.address : undefined}
         source={provider?.external ? provider.name : undefined}
         starHidden={place.id === 'starred'}
-        compact={preferences.compactRows}
         current={key === current}
         contacts={contacts}
         selection={selection}

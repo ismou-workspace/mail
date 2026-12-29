@@ -2,8 +2,6 @@ import {
   callEntityOperationJson,
   entityKey,
   entityTarget,
-  useAppSession,
-  useSetCompactRows,
   useUndoable,
 } from '@ismou-workspace/app-react';
 import { MAILBOX_OPERATIONS, MailBulkResultSchema } from '@ismou-workspace/mail-contracts';
@@ -13,7 +11,6 @@ import {
   ChecksIcon,
   EnvelopeSimpleIcon,
   PaperclipIcon,
-  RowsIcon,
   StackIcon,
   TrayIcon,
 } from '@phosphor-icons/react';
@@ -99,8 +96,6 @@ export function useMailDisplay({
   extra?: MenuItem[];
 }) {
   const t = useMessages();
-  const { preferences } = useAppSession();
-  const setCompactRows = useSetCompactRows();
   const abilitiesOf = useMailboxAbilities();
   const { place, mailboxKey, only, show } = useMailLocation();
   const chosen = mailboxes.find((mailbox) => entityKey(mailbox) === mailboxKey);
@@ -158,14 +153,6 @@ export function useMailDisplay({
           })),
         ]
       : []),
-    { heading: t.display.rowHeight },
-    ...([false, true] as const).map((compact) => ({
-      id: compact ? 'compact' : 'comfortable',
-      label: compact ? t.display.compact : t.display.comfortable,
-      icon: RowsIcon,
-      checked: preferences.compactRows === compact,
-      onSelect: () => setCompactRows(compact),
-    })),
     ...(writable.length > 0 &&
     list?.emails.some((email) => email.data.unread) &&
     place.id !== 'search'
