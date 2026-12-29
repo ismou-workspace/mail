@@ -190,6 +190,20 @@ function Page() {
         end={unreadBadge(unreadOf(mailbox))}
         current={mailbox === chosen}
         onOpen={() => open({ id: 'inbox' }, mailbox)}
+        // A visible button, so a touch reaches the mailbox's actions; a right click too.
+        actions={
+          <Menu
+            align="end"
+            items={mailboxMenu(mailbox)}
+            trigger={
+              <IconButton
+                icon={DotsThreeIcon}
+                weight="bold"
+                label={t.common.actionsFor(mailbox.data.address)}
+              />
+            }
+          />
+        }
         menu={mailboxMenu(mailbox)}
       />
     );

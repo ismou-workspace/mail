@@ -24,11 +24,13 @@ export interface MailFrameProps {
   top?: TopPlace;
   /** In place of the bar while something is selected or dragged. */
   instead?: ReactNode;
+  /** An email open on a phone: its head is its subject, with the way back, in place of the words. */
+  reading?: { title: string; onBack: () => void };
   children: ReactNode;
 }
 
 /** The frame of the lists: the four words, or the head of a folder one has gone into. */
-export function MailFrame({ top: lit, tools, instead, children }: MailFrameProps) {
+export function MailFrame({ top: lit, tools, instead, reading, children }: MailFrameProps) {
   const t = useMessages();
   const navigate = useNavigate();
   const { place, mailboxKey, show } = useMailLocation();
@@ -59,24 +61,28 @@ export function MailFrame({ top: lit, tools, instead, children }: MailFrameProps
         )
       : show({ id }, { only: [] });
 
+  const heading = reading ? (
+    <PageHead title={reading.title} onBack={reading.onBack} account={<AppAccount />} />
+  ) : inside ? (
+    <PageHead
+      title={name(place)}
+      path={[{ label: t.places.folders, onSelect: () => goTo('folders') }]}
+      onBack={() => goTo('folders')}
+      tools={
+        <>
+          {tools}
+          {place.id === 'folder' && <FolderActions path={place.path} />}
+        </>
+      }
+      account={<AppAccount />}
+    />
+  ) : undefined;
+
   return (
     <AppPage
-      {...(inside
+      {...(heading
         ? {
-            head: (
-              <PageHead
-                title={name(place)}
-                path={[{ label: t.places.folders, onSelect: () => goTo('folders') }]}
-                onBack={() => goTo('folders')}
-                tools={
-                  <>
-                    {tools}
-                    {place.id === 'folder' && <FolderActions path={place.path} />}
-                  </>
-                }
-                account={<AppAccount />}
-              />
-            ),
+            head: heading,
           }
         : {
             words: (

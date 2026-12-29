@@ -12,7 +12,7 @@ import {
   MAIL_INVITATION_ACTIONS,
   MAIL_INVITATION_TYPE_ID,
 } from '@ismou-workspace/mail-contracts';
-import { useLocale } from '@ismou-workspace/translations/react';
+import { useFormatLocale } from '@ismou-workspace/translations/react';
 import { Button, Notice, Skeleton } from '@ismou-workspace/ui';
 import { FactCard } from '@ismou-workspace/ui/rich';
 import { fetchJson } from '@ismou-workspace/web-kit';
@@ -80,7 +80,7 @@ export function InvitationCard({
 
 function Card({ email, handlers }: { email: EmailEntity; handlers: readonly EntityHandler[] }) {
   const t = useMessages();
-  const locale = useLocale();
+  const locale = useFormatLocale();
   const respond = useHasPermission(`${MAIL_INVITATION_TYPE_ID}:respond`);
   const queryClient = useQueryClient();
   const fail = useFailure();

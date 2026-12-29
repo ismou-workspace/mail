@@ -1,4 +1,4 @@
-import { useLocale } from '@ismou-workspace/translations/react';
+import { useFormatLocale } from '@ismou-workspace/translations/react';
 import { useMemo } from 'react';
 import { useMessages } from '../../translations';
 import { daysBetween } from './email-groups';
@@ -80,7 +80,7 @@ export function mailDates(
 }
 
 export function useMailDates() {
-  const locale = useLocale();
+  const locale = useFormatLocale();
   const t = useMessages();
   return useMemo(() => mailDates(locale, t.dates), [locale, t]);
 }

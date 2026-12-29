@@ -125,6 +125,9 @@ export function ComposerDialog(props: ComposerDialogProps) {
     }
   };
   const large = refusal?.why === 'large';
+  /** A wrong address is said under the field that holds it; nobody at all, under "To". */
+  const wrongIn = (entries: readonly string[]) =>
+    refusal?.why === 'wrong' && entries.includes(refusal.entry) ? refusalWords(refusal) : undefined;
   const { upload } = props;
   const choices: ScheduleChoice[] = ['now', 'hour', 'tomorrow', 'monday', 'date'];
   const chooseSchedule = (next: ScheduleChoice) => {
@@ -199,6 +202,7 @@ export function ComposerDialog(props: ComposerDialogProps) {
           <RecipientField
             label={t.reader.to}
             value={state.to}
+            error={refusal?.why === 'nobody' ? t.compose.nobody : wrongIn(state.to)}
             autoFocus={state.to.length === 0}
             max={MAIL_RECIPIENTS_MAX - state.cc.length - state.bcc.length}
             onFull={() => setFull(true)}
@@ -260,6 +264,7 @@ export function ComposerDialog(props: ComposerDialogProps) {
             <RecipientField
               label={t.reader.cc}
               value={state.cc}
+              error={wrongIn(state.cc)}
               max={MAIL_RECIPIENTS_MAX - state.to.length - state.bcc.length}
               onFull={() => setFull(true)}
               onChange={(cc) => onChange({ cc })}
@@ -268,6 +273,7 @@ export function ComposerDialog(props: ComposerDialogProps) {
               label={t.reader.bcc}
               value={state.bcc}
               help={t.compose.bccHelp}
+              error={wrongIn(state.bcc)}
               max={MAIL_RECIPIENTS_MAX - state.to.length - state.cc.length}
               onFull={() => setFull(true)}
               onChange={(bcc) => onChange({ bcc })}
@@ -327,7 +333,7 @@ export function ComposerDialog(props: ComposerDialogProps) {
               {t.compose.many}
             </Notice>
           )}
-          {refusal && refusal.why !== 'large' && (
+          {refusal && (refusal.why === 'many' || refusal.why === 'empty') && (
             <Notice tone="danger" small>
               {refusalWords(refusal)}
             </Notice>

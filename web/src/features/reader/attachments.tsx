@@ -12,8 +12,8 @@ import {
   DRIVE_ITEM_TYPE_ID,
   DriveItemSchema,
 } from '@ismou-workspace/drive-contracts';
-import { Button, IconButton, List, Row } from '@ismou-workspace/ui';
-import { FolderSimplePlusIcon } from '@phosphor-icons/react';
+import { IconButton, Media, Piece } from '@ismou-workspace/ui';
+import { ArrowUpRightIcon, FolderSimplePlusIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useMessages } from '../../translations';
 import { attachmentUrl, type EmailEntity } from '../emails/use-emails';
@@ -80,7 +80,7 @@ function useSaveToDrive(email: EmailEntity) {
   return { saved, save, available: provider !== undefined };
 }
 
-/** The files of an email: viewed, downloaded, saved to Drive. */
+/** The files of an email, after its text: a card each, opened by a press, saved to Drive from it. */
 export function Attachments({ email, locale }: { email: EmailEntity; locale: string }) {
   const t = useMessages();
   const files = filesOf(email);
@@ -89,56 +89,42 @@ export function Attachments({ email, locale }: { email: EmailEntity; locale: str
   if (files.length === 0) return null;
 
   return (
-    <section aria-label={t.reader.attachments}>
-      <List>
-        {files.map((file) => {
-          const url = saved.get(file.id);
-          return (
-            <Row
-              key={file.id}
-              media={{ kind: kindOfFile(file.contentType, file.name) }}
-              title={file.name}
-              detail={
-                saved.has(file.id) ? (
-                  <>
-                    {t.reader.alsoInDrive}
-                    {url && (
-                      <a href={url} className="relative ml-2 underline">
-                        {t.reader.open}
-                      </a>
-                    )}
-                  </>
-                ) : (
-                  fileSize(file.size, locale)
+    <section aria-label={t.reader.attachments} className="grid gap-4">
+      {files.map((file) => {
+        const url = saved.get(file.id);
+        return (
+          <Piece key={file.id}>
+            <button
+              type="button"
+              onClick={() => setViewing(file.id)}
+              className="flex min-w-0 flex-1 items-center gap-3 text-left"
+            >
+              <Media kind={kindOfFile(file.contentType, file.name)} size={44} />
+              <span className="min-w-0">
+                <b className="block truncate font-medium">{file.name}</b>
+                <small className="block text-grey text-small">
+                  {saved.has(file.id) ? t.reader.alsoInDrive : fileSize(file.size, locale)}
+                </small>
+              </span>
+            </button>
+            {saved.has(file.id)
+              ? url && (
+                  <IconButton
+                    icon={ArrowUpRightIcon}
+                    label={t.reader.open}
+                    onClick={() => window.open(url, '_blank', 'noopener')}
+                  />
                 )
-              }
-              onOpen={() => setViewing(file.id)}
-              actions={
-                drive && !saved.has(file.id) ? (
+              : drive && (
                   <IconButton
                     icon={FolderSimplePlusIcon}
                     label={t.reader.saveToDrive(file.name)}
                     onClick={() => void save(file)}
                   />
-                ) : undefined
-              }
-            />
-          );
-        })}
-      </List>
-      {files.length > 1 && drive && (
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Button
-            size="small"
-            icon={FolderSimplePlusIcon}
-            onClick={async () => {
-              for (const file of files) if (!saved.has(file.id)) await save(file);
-            }}
-          >
-            {t.reader.saveAll}
-          </Button>
-        </div>
-      )}
+                )}
+          </Piece>
+        );
+      })}
       {viewing && (
         <AttachmentViewer email={email} first={viewing} onClose={() => setViewing(undefined)} />
       )}

@@ -104,10 +104,10 @@ describe('the reader', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Show' })).toBeNull());
   });
 
-  it('lets a scheduled email be sent now', async () => {
-    const { app } = open({ sending: { state: 'scheduled', at: soon } });
-    fireEvent.click(await screen.findByRole('button', { name: 'Send now' }));
-    await waitFor(() => expect(app.requests('POST', '/send')[0]?.body).toEqual({ at: null }));
+  it('offers only to edit a scheduled email, as a link, not to send it now', async () => {
+    open({ sending: { state: 'scheduled', at: soon } });
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send now' })).toBeNull();
   });
 
   it('says why a delivery failed, refused or given up', async () => {

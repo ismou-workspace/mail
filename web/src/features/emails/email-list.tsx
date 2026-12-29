@@ -106,7 +106,7 @@ export function EmailRows({
     <div>
       {groups.map((group) => (
         <section key={group.id} aria-label={group.title || t.list.label}>
-          {group.title && <GroupTitle>{group.title}</GroupTitle>}
+          {group.title && <GroupTitle list>{group.title}</GroupTitle>}
           <List>
             {group.emails.flatMap((email) =>
               email === mark

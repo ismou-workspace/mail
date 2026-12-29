@@ -13,7 +13,7 @@ import { Attachments } from './attachments';
 import { Conversation } from './conversation';
 import { EmailBody, usePreparedBody } from './email-body';
 import { InvitationCard } from './invitation-card';
-import { isDoubtful, ReaderNotices } from './reader-notices';
+import { isDoubtful, useReaderNotices } from './reader-notices';
 import { matchesRule, SenderMenu } from './sender-menu';
 import { Unsubscribe } from './unsubscribe';
 
@@ -55,10 +55,19 @@ export interface EmailReaderProps {
   /** Under the body: the reply in place. */
   reply?: ReactNode;
   onOpen: (email: EmailEntity) => void;
+  /** The page's head carries the subject: the reader does not repeat it on a phone. */
+  titleInPage?: boolean;
 }
 
 /** One email: who and when, what to know, its files, its text. */
-export function EmailReader({ email, mailbox, actions, reply, onOpen }: EmailReaderProps) {
+export function EmailReader({
+  email,
+  mailbox,
+  actions,
+  reply,
+  onOpen,
+  titleInPage,
+}: EmailReaderProps) {
   const t = useMessages();
   const locale = useLocale();
   const dates = useMailDates();
@@ -81,6 +90,13 @@ export function EmailReader({ email, mailbox, actions, reply, onOpen }: EmailRea
     preferences.remoteImages === 'always' ||
     matchesRule(preferences.imageSenders, sender);
   const body = usePreparedBody(email, { images: images && !doubtful, askLinks: doubtful });
+  const notices = useReaderNotices({
+    email,
+    mailbox,
+    hidden: !images && (body.prepared?.blocked ?? 0) > 0,
+    onShowImages: () => setShownImages(true),
+    onAlwaysImages: () => void change({ imageSenders: { add: sender } }),
+  });
   const recipients = useRecipients(email, mailbox);
   const sentBy = useDirectoryAccounts(
     data.sentBy && data.sentBy !== account.id ? [data.sentBy] : [],
@@ -91,6 +107,8 @@ export function EmailReader({ email, mailbox, actions, reply, onOpen }: EmailRea
   return (
     <Reader
       title={data.subject || t.list.noSubject}
+      titleInPage={titleInPage}
+      notices={notices.length > 0 ? notices : undefined}
       head={
         <>
           <SenderMenu
@@ -121,13 +139,6 @@ export function EmailReader({ email, mailbox, actions, reply, onOpen }: EmailRea
         </button>
       )}
       {sentBy && <p className="text-grey">{t.reader.sentBy(sentBy.name)}</p>}
-      <ReaderNotices
-        email={email}
-        mailbox={mailbox}
-        hidden={!images && (body.prepared?.blocked ?? 0) > 0}
-        onShowImages={() => setShownImages(true)}
-        onAlwaysImages={() => void change({ imageSenders: { add: sender } })}
-      />
       <InvitationCard email={email} mailbox={mailbox} />
       <EmailBody body={body} />
       <Attachments email={email} locale={locale} />

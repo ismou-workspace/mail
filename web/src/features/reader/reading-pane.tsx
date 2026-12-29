@@ -40,11 +40,14 @@ export function ReadingPane({
   mailboxes,
   actions,
   reply,
+  titleInPage,
 }: {
   first: EmailEntity | undefined;
   mailboxes: readonly MailboxEntity[];
   actions?: (email: EmailEntity, mailbox: MailboxEntity | undefined) => ReactNode;
   reply?: (email: EmailEntity, mailbox: MailboxEntity | undefined) => ReactNode;
+  /** The page's head carries the subject (a phone). */
+  titleInPage?: boolean;
 }) {
   const location = useMailLocation();
   const open = useEmail(location.email);
@@ -62,6 +65,7 @@ export function ReadingPane({
       mailbox={mailbox}
       actions={actions?.(email, mailbox)}
       reply={reply?.(email, mailbox)}
+      titleInPage={titleInPage}
       onOpen={(one) =>
         location.open({ providerId: one.providerId, ownerId: one.ownerId, emailId: one.id })
       }

@@ -110,7 +110,6 @@ export const en = {
     doubtful: 'This sender may not be who they claim to be',
     doubtfulText: 'Don’t open any links or attachments.',
     scheduled: (when: string) => `This email will be sent ${when}.`,
-    sendNow: 'Send now',
     notSent: 'This email wasn’t sent',
     delayed: (address: string, hours: number, day: string) =>
       `${address} hasn’t accepted this email for ${hours === 1 ? '1 hour' : `${hours} hours`}. Ismou will keep trying until ${day}.`,
@@ -133,7 +132,6 @@ export const en = {
     driveFailed: 'Couldn’t save to Drive',
     alsoInDrive: 'Also in Drive',
     open: 'Open',
-    saveAll: 'Save all to Drive',
     openHost: (host: string) => `Open ${host}?`,
     unsubscribe: 'Unsubscribe from this list',
     unsubscribedOn: (date: string) => `You unsubscribed on ${date}`,

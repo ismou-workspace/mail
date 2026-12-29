@@ -19,6 +19,7 @@ describe('the composer', () => {
     const { to } = await write();
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(screen.getByText('Add at least one recipient')).toBeTruthy();
+    expect(to.getAttribute('aria-invalid')).toBe('true');
     type(to, 'ada@example.org');
     fireEvent.keyDown(to, { key: 'Enter' });
     expect(screen.getByRole('button', { name: 'Remove ada@example.org' })).toBeTruthy();

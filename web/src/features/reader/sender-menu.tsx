@@ -9,7 +9,7 @@ import {
 } from '@ismou-workspace/app-react';
 import { CONTACT_TYPE_ID, ContactSchema } from '@ismou-workspace/contacts-contracts';
 import type { MailAddress } from '@ismou-workspace/mail-contracts';
-import { Avatar, Button, Dialog, Facts, Menu, type MenuItem } from '@ismou-workspace/ui';
+import { Avatar, Button, Dialog, Facts, Menu, MenuHead, type MenuItem } from '@ismou-workspace/ui';
 import {
   CopyIcon,
   ImageIcon,
@@ -176,6 +176,13 @@ export function SenderMenu({
     <>
       <Menu
         items={items}
+        header={
+          <MenuHead
+            media={{ person: { name, ...faceOf(contacts, person.address) } }}
+            title={name}
+            detail={person.address}
+          />
+        }
         trigger={
           <button
             type="button"

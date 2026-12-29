@@ -51,6 +51,23 @@ describe('folders', () => {
   });
 });
 
+describe('the mailboxes', () => {
+  it('keep their actions under a button a touch reaches, not only a right click', async () => {
+    renderMailApp({
+      path: '/folders',
+      mailboxes: [box, work],
+      folders: { [box.id]: home(), [work.id]: home() },
+    });
+    fireEvent.keyDown(
+      await screen.findByRole('button', { name: `Actions for ${box.data.address}` }),
+      {
+        key: 'Enter',
+      },
+    );
+    expect(await screen.findByRole('menuitem', { name: 'Hide from All inboxes' })).toBeTruthy();
+  });
+});
+
 describe('the advanced search', () => {
   it('reads a search into its form and writes it back', () => {
     const form = formOf('from:ada subject:"a b" -spam hello is:unread in:Work/Invoices');

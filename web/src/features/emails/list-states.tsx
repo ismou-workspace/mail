@@ -1,5 +1,12 @@
 import { useAppSession, useLauncher } from '@ismou-workspace/app-react';
-import { Button, Empty, Notice, PartialFailure, Skeleton } from '@ismou-workspace/ui';
+import {
+  Button,
+  Empty,
+  FailureBanner,
+  Notice,
+  PartialFailure,
+  Skeleton,
+} from '@ismou-workspace/ui';
 import { useMessages } from '../../translations';
 import { useSettingsUrl } from '../mailboxes/settings-url';
 import type { useMailboxes } from '../mailboxes/use-mailboxes';
@@ -27,19 +34,13 @@ export function ListSkeleton() {
   );
 }
 
+/** A list that did not load: inline where it was, in its column, with "Try again". */
 export function LoadFailed({ onRetry }: { onRetry: () => void }) {
   const t = useMessages();
   return (
-    <Empty
-      title={t.states.failedTitle}
-      action={
-        <Button variant="white" onClick={onRetry}>
-          {t.common.retry}
-        </Button>
-      }
-    >
+    <FailureBanner title={t.states.failedTitle} onRetry={onRetry}>
       {t.states.failedText}
-    </Empty>
+    </FailureBanner>
   );
 }
 

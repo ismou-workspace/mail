@@ -1,4 +1,4 @@
-import { IconButton, Menu } from '@ismou-workspace/ui';
+import { ButtonGroup, IconButton, Menu } from '@ismou-workspace/ui';
 import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
@@ -22,7 +22,7 @@ export function ReaderActions({ email }: { email: EmailEntity }) {
   const filed = state.write && !state.draft && !state.trashed && !state.spam;
 
   return (
-    <div className="flex items-center gap-1">
+    <ButtonGroup>
       {filed && !state.sent && (
         <>
           <IconButton
@@ -66,6 +66,6 @@ export function ReaderActions({ email }: { email: EmailEntity }) {
         items={menuOf(email)}
         trigger={<IconButton icon={DotsThreeIcon} weight="bold" label={t.common.moreActions} />}
       />
-    </div>
+    </ButtonGroup>
   );
 }

@@ -111,7 +111,6 @@ export const fr: Messages = {
     doubtful: 'Cet expéditeur n’est peut-être pas celui qu’il prétend',
     doubtfulText: 'N’ouvrez ni lien ni pièce jointe.',
     scheduled: (when: string) => `Ce mail partira ${when}.`,
-    sendNow: 'Envoyer maintenant',
     notSent: 'Ce mail n’est pas parti',
     delayed: (address: string, hours: number, day: string) =>
       `${address} n’accepte pas ce mail depuis ${hours === 1 ? '1 heure' : `${hours} heures`}. Ismou réessaie jusqu’à ${day}.`,
@@ -134,7 +133,6 @@ export const fr: Messages = {
     driveFailed: 'Impossible d’enregistrer dans Drive',
     alsoInDrive: 'Aussi dans Drive',
     open: 'Ouvrir',
-    saveAll: 'Tout enregistrer dans Drive',
     openHost: (host: string) => `Ouvrir ${host} ?`,
     unsubscribe: 'Se désinscrire de cette liste',
     unsubscribedOn: (date: string) => `Vous vous êtes désinscrit le ${date}`,

@@ -57,13 +57,16 @@ function Page() {
   usePageTitle(unread > 0 ? `(${unread}) ${name(place)}` : name(place));
 
   const wide = useWide();
+  const shown = useEmail(open);
+  // On a phone an open email's subject is the page's title, with the way back (as the preview).
+  const headed =
+    !wide && open && shown.email ? shown.email.data.subject || t.list.noSubject : undefined;
   const current = open
     ? entityKey({ ...open, id: open.emailId })
     : wide && list.emails[0]
       ? entityKey(list.emails[0])
       : undefined;
   const { selection, chosen: picked, selectAll } = useEmailSelection(list.emails);
-  const shown = useEmail(open);
   const reading = open ? shown.email : wide ? list.emails[0] : undefined;
   const opened = open || (wide && list.emails[0]);
   // A list that failed or is empty, with nothing open beside it, says so across the page.
@@ -120,7 +123,13 @@ function Page() {
 
   const noMailbox = !data.isPending && !data.failed && data.mailboxes.length === 0;
   const frame = (instead: ReactNode) => (
-    <MailFrame tools={noMailbox ? undefined : display.tools} instead={instead}>
+    <MailFrame
+      tools={noMailbox ? undefined : display.tools}
+      instead={instead}
+      {...(headed !== undefined && {
+        reading: { title: headed, onBack: () => location.close() },
+      })}
+    >
       {noMailbox ? (
         <NoMailbox />
       ) : (
@@ -146,10 +155,12 @@ function Page() {
                     mailboxes={data.mailboxes}
                     actions={(email) => <ReaderActions email={email} />}
                     reply={(email) => <ReplyInPlace email={email} />}
+                    titleInPage={headed !== undefined}
                   />
                 )
               }
               onBack={() => location.close()}
+              backInPage={headed !== undefined}
             />
           )}
         </>

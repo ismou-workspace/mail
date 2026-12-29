@@ -1,10 +1,16 @@
 import { listEntities, useHasPermission } from '@ismou-workspace/app-react';
 import { CONTACT_TYPE_ID, ContactSchema } from '@ismou-workspace/contacts-contracts';
 import type { MailAddress } from '@ismou-workspace/mail-contracts';
-import { Avatar, IconButton, List, Row } from '@ismou-workspace/ui';
-import { XIcon } from '@phosphor-icons/react';
+import { List, RecipientField as RecipientInput, Row } from '@ismou-workspace/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type KeyboardEvent, useId, useState } from 'react';
+import {
+  type ClipboardEvent,
+  type FocusEvent,
+  type KeyboardEvent,
+  useEffect,
+  useId,
+  useState,
+} from 'react';
 import { useMessages } from '../../translations';
 import { type EmailEntity, emailQueryKeys } from '../emails/use-emails';
 import { entriesOf } from './compose';
@@ -66,10 +72,15 @@ export interface RecipientFieldProps {
   onFull?: () => void;
   max?: number;
   help?: string | undefined;
+  /** What is wrong with the field, under it: a red field. */
+  error?: string | undefined;
   autoFocus?: boolean;
 }
 
-/** People written to: a pill each, proposed as their name is typed. A wrong address stays red. */
+/**
+ * People written to: a chip each inside the field, proposed as their name is typed; a pasted list
+ * splits into them. The shared field draws it; its error is under it.
+ */
 export function RecipientField({
   label,
   value,
@@ -77,6 +88,7 @@ export function RecipientField({
   onFull,
   max,
   help,
+  error,
   autoFocus = false,
 }: RecipientFieldProps) {
   const t = useMessages();
@@ -84,6 +96,10 @@ export function RecipientField({
   const [typed, setTyped] = useState('');
   const [active, setActive] = useState(0);
   const proposals = useProposals(typed, value);
+
+  useEffect(() => {
+    if (autoFocus) document.getElementById(id)?.focus();
+  }, [autoFocus, id]);
 
   const add = (added: readonly string[]) => {
     const next = [...value];
@@ -107,81 +123,57 @@ export function RecipientField({
   const keep = () => {
     if (typed.trim()) add(entriesOf(typed));
   };
-
-  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+  /** Enter or a comma: the proposal chosen, else what is written. */
+  const commit = (text: string) => {
     const chosen = proposals[active];
+    if (chosen) add([formatRecipient(chosen)]);
+    else add(entriesOf(text));
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (proposals.length === 0) return;
       event.preventDefault();
       const by = event.key === 'ArrowDown' ? 1 : -1;
       setActive((active + by + proposals.length) % proposals.length);
-    } else if (event.key === 'Enter' && !event.ctrlKey && !event.metaKey) {
-      if (!typed.trim()) return;
-      event.preventDefault();
-      if (chosen) add([formatRecipient(chosen)]);
-      else keep();
-    } else if (event.key === ',' || event.key === ';') {
-      event.preventDefault();
-      keep();
     } else if (event.key === 'Tab') keep();
     else if (event.key === 'Backspace' && !typed && value.length > 0) {
       onChange(value.slice(0, -1));
     }
   };
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    if (!(event.relatedTarget as Element | null)?.closest?.('[data-proposals]')) keep();
+  };
+  const onPaste = (event: ClipboardEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof HTMLInputElement)) return;
+    const pasted = entriesOf(event.clipboardData.getData('text'));
+    if (pasted.length < 2) return;
+    event.preventDefault();
+    add(pasted);
+  };
 
   return (
-    <div className="grid gap-1">
-      <label htmlFor={id} className="font-medium">
-        {label}
-      </label>
-      <div className="flex min-h-11 flex-wrap items-center gap-1 rounded-control border border-edge px-2 py-1 focus-within:border-ink focus-within:shadow-halo">
-        {value.map((entry) => {
+    // biome-ignore lint/a11y/noStaticElementInteractions: the field's keys, its paste and its leaving.
+    <div className="grid gap-2" onKeyDown={onKeyDown} onBlur={onBlur} onPaste={onPaste}>
+      <RecipientInput
+        id={id}
+        label={label}
+        help={help}
+        error={error}
+        placeholder={t.compose.recipientHint}
+        recipients={value.map((entry) => {
           const [person] = parseRecipients(entry).addresses;
-          const name = person ? displayName(person) : entry;
-          return (
-            <span
-              key={entry}
-              className={`inline-flex min-w-0 items-center gap-1 rounded-full pl-1 ${
-                person ? 'bg-mist' : 'bg-coral-soft pl-3 text-coral-ink'
-              }`}
-              title={entry}
-            >
-              {person && <Avatar name={name} size={24} />}
-              <span className="truncate">{name}</span>
-              <IconButton
-                icon={XIcon}
-                label={t.compose.removeRecipient(name)}
-                onClick={() => onChange(value.filter((one) => one !== entry))}
-              />
-            </span>
-          );
+          return { id: entry, label: person ? displayName(person) : entry };
         })}
-        <input
-          id={id}
-          // biome-ignore lint/a11y/noAutofocus: a new email is written from its recipients.
-          autoFocus={autoFocus}
-          placeholder={t.compose.recipientHint}
-          value={typed}
-          autoComplete="off"
-          inputMode="email"
-          onChange={(event) => {
-            setTyped(event.target.value);
-            setActive(0);
-          }}
-          onBlur={(event) => {
-            if (!event.relatedTarget?.closest('[data-proposals]')) keep();
-          }}
-          onPaste={(event) => {
-            const pasted = entriesOf(event.clipboardData.getData('text'));
-            if (pasted.length < 2) return;
-            event.preventDefault();
-            add(pasted);
-          }}
-          onKeyDown={onKeyDown}
-          className="h-9 min-w-40 flex-1 bg-transparent outline-none"
-        />
-      </div>
-      {help && <small className="text-grey text-small">{help}</small>}
+        onRemove={(entry) => onChange(value.filter((one) => one !== entry))}
+        value={typed}
+        onValueChange={(text) => {
+          setTyped(text);
+          setActive(0);
+        }}
+        onCommit={commit}
+      />
       {proposals.length > 0 && (
         <div data-proposals>
           <List>
