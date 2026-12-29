@@ -117,12 +117,7 @@ export function EmailRows({
         </section>
       ))}
       {list.hasMore && (
-        <Button
-          variant="bare"
-          busy={list.loadingMore}
-          onClick={list.loadMore}
-          className="mt-3 w-full"
-        >
+        <Button busy={list.loadingMore} onClick={list.loadMore} className="mt-4">
           {t.list.older}
         </Button>
       )}

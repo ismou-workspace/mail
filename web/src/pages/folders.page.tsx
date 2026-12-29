@@ -12,16 +12,31 @@ import {
   type MailFolderRole,
 } from '@ismou-workspace/mail-contracts';
 import {
-  Button,
+  Badge,
   DocumentTitle,
   Empty,
-  type FileEntry,
-  FileList,
   GroupTitle,
+  IconButton,
+  List,
+  Menu,
   type MenuItem,
+  Row,
   usePageTitle,
 } from '@ismou-workspace/ui';
-import { PlusIcon } from '@phosphor-icons/react';
+import {
+  ArchiveIcon,
+  ClockIcon,
+  DotsThreeIcon,
+  HouseIcon,
+  type Icon,
+  PencilSimpleIcon,
+  PlugIcon,
+  PlusIcon,
+  ProhibitIcon,
+  StackIcon,
+  TrashIcon,
+  UsersIcon,
+} from '@phosphor-icons/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
@@ -39,11 +54,21 @@ import {
   useMailboxAbilities,
   useMailboxes,
 } from '../features/mailboxes/use-mailboxes';
-import { FIXED_FOLDERS } from '../features/places/places';
+import { useMailDisplay } from '../features/places/mail-display';
+import { FIXED_FOLDERS, type FixedFolder } from '../features/places/places';
 import { listAddress } from '../features/places/use-mail-location';
 import { MailFrame } from '../features/shell/mail-frame';
 import { useFailure } from '../features/shell/use-failure';
 import { useMessages } from '../translations';
+
+/** The icon of each folder the person doesn't name: what it holds. */
+const FIXED_ICONS: Record<FixedFolder, Icon> = {
+  archive: ArchiveIcon,
+  drafts: PencilSimpleIcon,
+  scheduled: ClockIcon,
+  spam: ProhibitIcon,
+  trash: TrashIcon,
+};
 
 function Page() {
   const t = useMessages();
@@ -57,6 +82,7 @@ function Page() {
   const { done } = useUndoable();
   const fail = useFailure();
   const changes = useFolderChanges();
+  const display = useMailDisplay({ mailboxes: data.mailboxes });
   const [editing, setEditing] = useState<{ folder?: CommonFolder }>();
   const [sharing, setSharing] = useState<MailboxEntity>();
   usePageTitle(t.places.folders);
@@ -138,93 +164,125 @@ function Page() {
     if (!mailbox.data.visible) return t.folders.isHidden;
     return undefined;
   };
-  const entry = (
-    values: Pick<FileEntry, 'id' | 'name' | 'size' | 'media' | 'onOpen'> & Partial<FileEntry>,
-  ) => ({
-    place: '',
-    day: '',
-    ...values,
-  });
-  const mailboxRows: FileEntry[] = [
-    entry({
-      id: 'all',
-      name: t.places.all,
-      size: t.folders.unread(data.mailboxes.reduce((total, one) => total + unreadOf(one), 0)),
-      media: { person: { name: t.places.all } },
-      onOpen: () => navigate(MAIL_WEB_PATHS.inbox),
-    }),
-    ...data.mailboxes.map((mailbox) =>
-      entry({
-        id: entityKey(mailbox),
-        name: mailbox.data.address,
-        place: mailbox.ownerId === account.id ? '' : t.folders.sharedWith,
-        day: note(mailbox) ?? '',
-        size: t.folders.unread(unreadOf(mailbox)),
-        media: { person: { name: mailbox.data.address } },
-        onOpen: () => open({ id: 'inbox' }, mailbox),
-        actions: mailboxMenu(mailbox),
-      }),
-    ),
-  ];
+  const unreadBadge = (count: number) =>
+    count > 0 ? <Badge tone="tint">{t.folders.unread(count)}</Badge> : undefined;
   const totalOf = (role: MailFolderRole) =>
     listed.reduce(
       (total, mailbox) =>
         total + (foldersOf(mailbox).find((folder) => folder.role === role)?.total ?? 0),
       0,
     );
-  const fixedRows: FileEntry[] = FIXED_FOLDERS.map((id) =>
-    entry({
-      id,
-      name: t.places[id],
-      size: id === 'scheduled' ? '' : t.folders.count(totalOf(id)),
-      media: { kind: 'folder' },
-      onOpen: () => open({ id }),
-    }),
+
+  /** A mailbox: its kind, who it is shared with or where it lives, what is unread. */
+  const mailboxRow = (mailbox: MailboxEntity) => {
+    const provider = data.providers.find((one) => one.id === mailbox.providerId);
+    const shared = mailbox.ownerId !== account.id;
+    const hosted = mailbox.data.source === 'hosted';
+    return (
+      <Row
+        key={entityKey(mailbox)}
+        media={{ icon: shared ? UsersIcon : hosted ? HouseIcon : PlugIcon }}
+        title={mailbox.data.address}
+        detail={
+          note(mailbox) ??
+          (shared ? t.folders.sharedWith : hosted ? t.folders.onServer : provider?.name)
+        }
+        end={unreadBadge(unreadOf(mailbox))}
+        current={mailbox === chosen}
+        onOpen={() => open({ id: 'inbox' }, mailbox)}
+        menu={mailboxMenu(mailbox)}
+      />
+    );
+  };
+  const fixedRow = (id: FixedFolder) => (
+    <Row
+      key={id}
+      media={{ icon: FIXED_ICONS[id], tint: 'blue' }}
+      title={t.places[id]}
+      detail={id === 'scheduled' ? undefined : t.folders.count(totalOf(id))}
+      chevron
+      onOpen={() => open({ id })}
+    />
   );
-  const ownRows: FileEntry[] = common.map((folder) =>
-    entry({
-      id: folder.path,
-      name: folder.path.split('/').join(' / '),
-      size: t.folders.count(folder.total),
-      media: { kind: 'folder' },
-      onOpen: () => open({ id: 'folder', path: folder.path }),
-      ...(folder.in.every(({ mailbox }) => manageable.includes(mailbox)) && {
-        actions: [
-          { id: 'rename', label: t.folders.renameAction, onSelect: () => setEditing({ folder }) },
-          {
-            id: 'delete',
-            label: t.common.delete,
-            danger: true,
-            onSelect: () => void changes.remove(folder),
-          },
-        ],
-      }),
-    }),
-  );
+  /** Folders of one's own: the menu of those manageable, under three dots. */
+  const folderRow = (folder: CommonFolder) => {
+    const editable = folder.in.every(({ mailbox }) => manageable.includes(mailbox));
+    return (
+      <Row
+        key={folder.path}
+        media={{ kind: 'folder' }}
+        title={folder.path.split('/').join(' / ')}
+        detail={t.folders.count(folder.total)}
+        chevron
+        onOpen={() => open({ id: 'folder', path: folder.path })}
+        actions={
+          editable ? (
+            <Menu
+              align="end"
+              items={[
+                {
+                  id: 'rename',
+                  label: t.folders.renameAction,
+                  onSelect: () => setEditing({ folder }),
+                },
+                {
+                  id: 'delete',
+                  label: t.common.delete,
+                  danger: true,
+                  onSelect: () => void changes.remove(folder),
+                },
+              ]}
+              trigger={
+                <IconButton
+                  icon={DotsThreeIcon}
+                  weight="bold"
+                  label={t.common.actionsFor(folder.path)}
+                />
+              }
+            />
+          ) : undefined
+        }
+      />
+    );
+  };
 
   return (
-    <MailFrame top="folders">
+    <MailFrame top="folders" tools={display.tools}>
       {data.mailboxes.length > 1 && (
         <section aria-label={t.folders.mailboxes}>
           <GroupTitle>{t.folders.mailboxes}</GroupTitle>
-          <FileList files={mailboxRows} />
+          <List className="max-w-140">
+            <Row
+              media={{ icon: StackIcon }}
+              title={t.places.all}
+              end={unreadBadge(data.mailboxes.reduce((total, one) => total + unreadOf(one), 0))}
+              current={!chosen}
+              onOpen={() => navigate(MAIL_WEB_PATHS.inbox)}
+            />
+            {data.mailboxes.map(mailboxRow)}
+          </List>
         </section>
       )}
       <section aria-label={t.places.folders}>
         <GroupTitle>{t.places.folders}</GroupTitle>
-        <FileList files={fixedRows} />
+        <List className="max-w-140">{FIXED_FOLDERS.map(fixedRow)}</List>
       </section>
       <section aria-label={t.folders.yours}>
         <GroupTitle>{t.folders.yours}</GroupTitle>
-        {ownRows.length > 0 ? (
-          <FileList files={ownRows} />
-        ) : (
+        {common.length === 0 && manageable.length === 0 && (
           <Empty title={t.folders.none}>{t.folders.noneText}</Empty>
         )}
-        {manageable.length > 0 && (
-          <Button icon={PlusIcon} onClick={() => setEditing({})} className="mt-3">
-            {t.actions.newFolder}
-          </Button>
+        {(common.length > 0 || manageable.length > 0) && (
+          <List className="max-w-140">
+            {common.map(folderRow)}
+            {manageable.length > 0 && (
+              <Row
+                media={{ icon: PlusIcon }}
+                title={t.actions.newFolder}
+                onOpen={() => setEditing({})}
+              />
+            )}
+          </List>
         )}
       </section>
       {editing && (

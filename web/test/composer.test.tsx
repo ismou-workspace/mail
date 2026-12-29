@@ -26,6 +26,12 @@ describe('the composer', () => {
     expect(screen.getByText('Write a message first')).toBeTruthy();
   });
 
+  it('hints what to write in a recipient field, and signs with the name without a signature', async () => {
+    const { to } = await write();
+    expect(to.getAttribute('placeholder')).toBe('Name or email address');
+    expect(screen.getByText('Signature: Ada')).toBeTruthy();
+  });
+
   it('saves a draft, sends it, and reopens as it was on undo', async () => {
     const draft = email(box, { draft: true, folders: ['drafts'], subject: 'Saturday' });
     const { app, to } = await write({

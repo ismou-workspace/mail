@@ -4,7 +4,28 @@ import { remoteImageUrl } from '../../api/mail.api';
 import { useMessages } from '../../translations';
 import { attachmentUrl, type EmailEntity, useEmailBody } from '../emails/use-emails';
 import { EmailFrame } from './email-frame';
-import { prepareHtml, textDocument } from './email-html';
+import { prepareHtml } from './email-html';
+
+/** A link in a plain text: an address that starts with its scheme. */
+const ADDRESS = /(https?:\/\/[^\s<>"]+)/g;
+
+/** An email without HTML: its text as written, in the app's reading size, its addresses linked. */
+function PlainText({ text }: { text: string }) {
+  return (
+    <p className="whitespace-pre-wrap text-reading wrap-anywhere">
+      {text.split(ADDRESS).map((part, at) =>
+        // `split` with a group puts the addresses at the odd places.
+        at % 2 === 1 ? (
+          <a key={at} href={part} target="_blank" rel="noopener noreferrer" className="underline">
+            {part}
+          </a>
+        ) : (
+          part
+        ),
+      )}
+    </p>
+  );
+}
 
 /** What the body of an email shows, and the remote pictures it holds back. */
 export function usePreparedBody(
@@ -17,18 +38,21 @@ export function usePreparedBody(
     const origin = window.location.origin;
     const { html, text } = body.data;
     if (html === null) {
-      return { html: text?.trim() ? textDocument(text) : null, blocked: 0 };
+      return { html: null, text: text?.trim() ? text : null, blocked: 0 };
     }
-    return prepareHtml(html, {
-      remote: images,
-      origin,
-      remoteUrl: remoteImageUrl,
-      askLinks,
-      inline: (contentId) => {
-        const found = email.data.attachments.find((one) => one.contentId === contentId);
-        return found && new URL(attachmentUrl(email, found.id), origin).href;
-      },
-    });
+    return {
+      ...prepareHtml(html, {
+        remote: images,
+        origin,
+        remoteUrl: remoteImageUrl,
+        askLinks,
+        inline: (contentId) => {
+          const found = email.data.attachments.find((one) => one.contentId === contentId);
+          return found && new URL(attachmentUrl(email, found.id), origin).href;
+        },
+      }),
+      text: null,
+    };
   }, [body.data, images, askLinks, email]);
   return { ...body, prepared };
 }
@@ -54,6 +78,12 @@ export function EmailBody({ body }: { body: ReturnType<typeof usePreparedBody> }
       </div>
     );
   }
-  if (body.prepared.html === null) return <p className="text-grey">{t.reader.noText}</p>;
+  if (body.prepared.html === null) {
+    return body.prepared.text ? (
+      <PlainText text={body.prepared.text} />
+    ) : (
+      <p className="text-grey">{t.reader.noText}</p>
+    );
+  }
   return <EmailFrame html={body.prepared.html} title={t.reader.content} />;
 }

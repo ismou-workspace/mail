@@ -3,6 +3,7 @@ import { type Action, type MenuItem, useRowSelection } from '@ismou-workspace/ui
 import {
   ArchiveIcon,
   ArrowCounterClockwiseIcon,
+  ChatCircleIcon,
   CheckSquareIcon,
   EnvelopeOpenIcon,
   EnvelopeSimpleIcon,
@@ -127,6 +128,7 @@ export function useSelectionActions(
         icon: anyUnread ? EnvelopeOpenIcon : EnvelopeSimpleIcon,
         onAct: change({ action: anyUnread ? 'read' : 'unread' }),
       }),
+      remove,
       unless(unmovable, {
         id: 'move',
         label: t.actions.moveTo,
@@ -134,10 +136,8 @@ export function useSelectionActions(
         onAct: () => {},
         items: moves,
       }),
-      remove,
     ];
   }
-  actions.push({ id: 'all', label: t.actions.selectAll, icon: CheckSquareIcon, onAct: selectAll });
 
   const ask = () => {
     if (chosen.length > ASKED) done({ message: t.actions.askLimit(ASKED) });
@@ -155,5 +155,12 @@ export function useSelectionActions(
     });
   };
 
-  return { actions, ask };
+  // Select all leads; Artemis is asked from the three dots, as the others past the first four.
+  return {
+    actions: [
+      { id: 'all', label: t.actions.selectAll, icon: CheckSquareIcon, onAct: selectAll },
+      ...actions,
+      { id: 'ask', label: t.ui.bar.ask, icon: ChatCircleIcon, onAct: ask },
+    ],
+  };
 }

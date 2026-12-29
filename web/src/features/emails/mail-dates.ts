@@ -55,6 +55,12 @@ export function mailDates(
       const date = new Date(iso);
       return words.at(dayWord(date, now), time(date));
     },
+    /** In an email's head: the time alone today, else "Friday at 16:20". */
+    head(iso: string, now = new Date()) {
+      const date = new Date(iso);
+      if (daysBetween(now, date) === 0) return time(date);
+      return words.at(dayWord(date, now), time(date));
+    },
     /** A day to come, as the head of a group: "Tomorrow", "Friday". */
     dayName: (iso: string, now = new Date()) => capital(dayWord(new Date(iso), now)),
     day: (iso: string, now = new Date()) => day(new Date(iso), now),

@@ -134,8 +134,7 @@ describe('the selection', () => {
     });
     await screen.findByText('n0');
     fireEvent.click(screen.getAllByRole('checkbox', { name: /Select/ })[0] as Element);
-    press('Enter', await screen.findByRole('button', { name: 'More actions' }));
-    fireEvent.click(await screen.findByRole('menuitem', { name: 'Select all' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Select all' }));
     fireEvent.click(screen.getByRole('button', { name: 'Move to Trash' }));
     await waitFor(() => expect(app.requests('POST', 'bulk')).toHaveLength(2));
     expect(

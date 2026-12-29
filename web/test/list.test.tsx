@@ -48,7 +48,7 @@ describe('the list', () => {
       mailboxes: [box],
       emails: [
         email(box, {
-          subject: 'Hall',
+          subject: 'Lunch',
           folders: ['sent'],
           to: [{ address: 'hall@example.org', name: 'Hall' }],
           delivery: {
@@ -61,7 +61,7 @@ describe('the list', () => {
         }),
       ],
     });
-    expect(await screen.findByText('To Hall')).toBeTruthy();
+    expect(await screen.findByText('Hall')).toBeTruthy();
     expect(screen.getByText('Late:')).toBeTruthy();
   });
 

@@ -5,6 +5,7 @@ import { useHref, useNavigate } from 'react-router';
 import { MAIL_WEB_PATHS } from '../../app.paths';
 import { useMessages } from '../../translations';
 import { useComposer } from '../compose/compose-context';
+import { FolderActions } from '../folders/folder-actions';
 import { mailboxOfKey, useMailboxes } from '../mailboxes/use-mailboxes';
 import { type Place, TOP_PLACES, type TopPlace, topPlaceOf } from '../places/places';
 import { useMailLocation } from '../places/use-mail-location';
@@ -67,7 +68,12 @@ export function MailFrame({ top: lit, tools, instead, children }: MailFrameProps
                 title={name(place)}
                 path={[{ label: t.places.folders, onSelect: () => goTo('folders') }]}
                 onBack={() => goTo('folders')}
-                tools={tools}
+                tools={
+                  <>
+                    {tools}
+                    {place.id === 'folder' && <FolderActions path={place.path} />}
+                  </>
+                }
                 account={<AppAccount />}
               />
             ),

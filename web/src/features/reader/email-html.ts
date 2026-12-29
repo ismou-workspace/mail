@@ -35,13 +35,13 @@ export const OPEN_LINK_PATH = '/open-link';
 const REMOVED = 'script, iframe, frame, frameset, object, embed, applet, base, meta, link, form';
 
 /**
- * Our defaults, under the sender's styles, which come after them and win: a sans-serif text of
- * the app's size; margins in line with the reader's head (`--gutter`, which the frame sets);
+ * Our defaults, under the sender's styles, which come after them and win: a sans-serif text at
+ * the body's size and line (16/24, the app's); margins in line with the reader's head (`--gutter`, which the frame sets);
  * pictures no wider than the panel; long words and addresses wrapping; quotes (an answer's
  * history) set apart by a bar; preformatted text wrapping.
  */
 const DEFAULT_STYLE = [
-  'body{margin:1.25rem var(--gutter,1rem);font:14px/1.5 system-ui,sans-serif;overflow-wrap:break-word}',
+  'body{margin:1.25rem var(--gutter,1rem);font:16px/24px system-ui,sans-serif;overflow-wrap:break-word}',
   'img{max-width:100%;height:auto}',
   'blockquote{margin:0;padding-left:1em;border-left:2px solid #d4d4d8;color:#52525b}',
   'pre{white-space:pre-wrap}',
@@ -148,13 +148,4 @@ export function prepareHtml(source: string, options: HtmlOptions): PreparedHtml 
     html: `<!doctype html><html><head>${head(sources, styles)}</head><body>${document.body.innerHTML}</body></html>`,
     blocked,
   };
-}
-
-/** An email without HTML: its text, as written, wrapping in the frame's width. */
-export function textDocument(text: string): string {
-  const linked = escapeHtml(text).replace(
-    /\bhttps?:\/\/[^\s<>"]+/g,
-    (url) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${url}</a>`,
-  );
-  return `<!doctype html><html><head>${head()}</head><body><pre style="margin:0;font:inherit">${linked}</pre></body></html>`;
 }

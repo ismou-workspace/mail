@@ -1,4 +1,4 @@
-import { entityKey } from '@ismou-workspace/app-react';
+import { entityKey, useAppSession } from '@ismou-workspace/app-react';
 import { MAIL_RECIPIENTS_MAX } from '@ismou-workspace/mail-contracts';
 import { useLocale } from '@ismou-workspace/translations/react';
 import {
@@ -146,17 +146,19 @@ export function ComposerDialog(props: ComposerDialogProps) {
     })),
   );
   const firstLine = signature ? htmlText(signature.replaceAll(/<br\s*\/?>|<\/div>/gi, '$&\n')) : '';
+  // Without a signature, the writer's name stands for one.
+  const { account } = useAppSession();
+  const name = account.name;
 
   return (
     <Dialog
       open
-      full
       className="w-170 max-w-full"
       onClose={onClose}
       title={title}
       actions={
         <>
-          <Button variant="bare" onClick={onDiscard}>
+          <Button variant="danger" onClick={onDiscard}>
             {t.compose.discard}
           </Button>
           <Button
@@ -213,17 +215,17 @@ export function ComposerDialog(props: ComposerDialogProps) {
             value={state.text}
             onChange={(event) => onChange({ text: event.target.value })}
           />
-          {firstLine && !state.signed && (
+          {!state.signed && (
             <p className="text-grey text-small">
-              {t.compose.signature(firstLine.split('\n')[0] ?? '')}
+              {t.compose.signature(firstLine ? (firstLine.split('\n')[0] ?? '') : name)}
             </p>
           )}
           {state.quote !== null && (
-            <p className="flex items-center gap-3 text-grey text-small">
-              {t.compose.quoteIncluded}
-              <Button size="small" variant="bare" onClick={() => onChange({ quote: null })}>
+            <p className="text-grey text-small">
+              {t.compose.quoteIncluded} ·{' '}
+              <button type="button" className="underline" onClick={() => onChange({ quote: null })}>
                 {t.compose.removeQuote}
-              </Button>
+              </button>
             </p>
           )}
           <div className="flex flex-wrap gap-2">

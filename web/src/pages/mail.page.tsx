@@ -1,12 +1,5 @@
 import { entityKey } from '@ismou-workspace/app-react';
-import {
-  DocumentTitle,
-  SearchFacets,
-  SelectionBar,
-  Split,
-  useHeld,
-  usePageTitle,
-} from '@ismou-workspace/ui';
+import { DocumentTitle, SelectionBar, Split, useHeld, usePageTitle } from '@ismou-workspace/ui';
 import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import { type ReactNode, useState } from 'react';
 import { EmailDrag, EmailDropBar, heldEmails } from '../features/actions/drag';
@@ -15,7 +8,6 @@ import { RowShell } from '../features/actions/row-shell';
 import { useMailKeys } from '../features/actions/use-mail-keys';
 import { useMailPage } from '../features/actions/use-mail-page';
 import { useEmailSelection, useSelectionActions } from '../features/actions/use-selection';
-import { sendingAddresses } from '../features/compose/compose';
 import { useComposer } from '../features/compose/compose-context';
 import { EmailRows } from '../features/emails/email-list';
 import {
@@ -34,7 +26,6 @@ import { AttachmentViewer } from '../features/reader/attachment-viewer';
 import { ReaderActions } from '../features/reader/reader-actions';
 import { ReadingPane } from '../features/reader/reading-pane';
 import { ReplyInPlace } from '../features/reply/inline-reply';
-import { FACETS, type FacetId, isOfFacet } from '../features/search/facets';
 import { SearchDialog } from '../features/search/search-dialog';
 import { MailFrame, usePlaceName } from '../features/shell/mail-frame';
 import { useWide } from '../features/shell/use-wide';
@@ -46,16 +37,7 @@ function Page() {
   const { place, email: open, mailboxKey, only, search, show, ...location } = useMailLocation();
   const name = usePlaceName();
   const chosen = mailboxOfKey(data.mailboxes, mailboxKey);
-  const loaded = useEmailList({ mailbox: chosen, place, only, search });
-  const own = new Set(
-    data.mailboxes.flatMap((one) => sendingAddresses(one).map((address) => address.toLowerCase())),
-  );
-  const [facet, setFacet] = useState<FacetId>('all');
-  const searching = place.id === 'search';
-  const list =
-    searching && facet !== 'all'
-      ? { ...loaded, emails: loaded.emails.filter((email) => isOfFacet(facet, email, own)) }
-      : loaded;
+  const list = useEmailList({ mailbox: chosen, place, only, search });
   const listed = chosen ? [chosen] : data.mailboxes;
   const [advanced, setAdvanced] = useState(false);
   const display = useMailDisplay({
@@ -83,6 +65,10 @@ function Page() {
   const { selection, chosen: picked, selectAll } = useEmailSelection(list.emails);
   const shown = useEmail(open);
   const reading = open ? shown.email : wide ? list.emails[0] : undefined;
+  const opened = open || (wide && list.emails[0]);
+  // A list that failed or is empty, with nothing open beside it, says so across the page.
+  const standing =
+    !opened && (list.failed || (!list.isPending && !data.isPending && list.emails.length === 0));
   const composer = useComposer();
   const openEmail = (email: EmailEntity) => {
     // A draft is written again rather than read.
@@ -140,20 +126,6 @@ function Page() {
       ) : (
         <>
           {display.tags}
-          {searching && (
-            <SearchFacets
-              className="mb-3"
-              query={search}
-              onClear={() => show({ id: 'inbox' }, {})}
-              selected={facet}
-              onSelect={(id) => setFacet(id as FacetId)}
-              families={FACETS.map((id) => ({
-                id,
-                label: t.search.facets[id],
-                count: loaded.emails.filter((email) => isOfFacet(id, email, own)).length,
-              }))}
-            />
-          )}
           <ListNotices data={data} list={list} />
           {(place.id === 'trash' || place.id === 'spam') && (
             <TrashHead
@@ -162,20 +134,24 @@ function Page() {
               count={list.hasMore ? undefined : list.emails.length}
             />
           )}
-          <Split
-            list={emails()}
-            reading={
-              (open || (wide && list.emails[0])) && (
-                <ReadingPane
-                  first={list.emails[0]}
-                  mailboxes={data.mailboxes}
-                  actions={(email) => <ReaderActions email={email} />}
-                  reply={(email) => <ReplyInPlace email={email} />}
-                />
-              )
-            }
-            onBack={() => location.close()}
-          />
+          {standing ? (
+            emails()
+          ) : (
+            <Split
+              list={emails()}
+              reading={
+                opened && (
+                  <ReadingPane
+                    first={list.emails[0]}
+                    mailboxes={data.mailboxes}
+                    actions={(email) => <ReaderActions email={email} />}
+                    reply={(email) => <ReplyInPlace email={email} />}
+                  />
+                )
+              }
+              onBack={() => location.close()}
+            />
+          )}
         </>
       )}
       {advanced && <SearchDialog search={search} onClose={() => setAdvanced(false)} />}
@@ -199,7 +175,6 @@ function Page() {
                 <SelectionBar
                   count={picked.length}
                   actions={bar.actions}
-                  onAskArtemis={bar.ask}
                   onDone={selection.clear}
                 />
               ) : undefined),

@@ -163,7 +163,7 @@ describe('the invitation card', () => {
 
   it('asks nothing without a calendar, or for another’s mailbox', async () => {
     const none = open(() => json(invitation), {}, { handlers: [] });
-    expect(await screen.findByTitle('The email')).toBeTruthy();
+    expect(await screen.findByText('Some text.')).toBeTruthy();
     expect(none.requests('POST', '/actions/')).toHaveLength(0);
   });
 

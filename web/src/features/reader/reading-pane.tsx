@@ -60,7 +60,6 @@ export function ReadingPane({
       key={entityKey(email)}
       email={email}
       mailbox={mailbox}
-      via={mailboxes.length > 1}
       actions={actions?.(email, mailbox)}
       reply={reply?.(email, mailbox)}
       onOpen={(one) =>

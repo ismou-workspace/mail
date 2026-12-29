@@ -60,15 +60,13 @@ describe('the advanced search', () => {
     expect(searchOf(form).excluded).toEqual(['spam']);
   });
 
-  it('shows the results with their families', async () => {
+  it('shows the results, with no families to narrow them', async () => {
     renderMailApp({
       path: '/search?q=Hens',
       mailboxes: [box],
       emails: [email(box, { subject: 'Hens', unread: true }), email(box, { subject: 'Hens 2' })],
     });
-    const unread = await screen.findByRole('button', { name: /^Unread/ });
-    await waitFor(() => expect(unread.textContent).toContain('1'));
-    fireEvent.click(unread);
-    await waitFor(() => expect(screen.queryByText('Hens 2')).toBeNull());
+    expect(await screen.findByText('Hens 2')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Unread/ })).toBeNull();
   });
 });

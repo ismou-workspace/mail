@@ -160,6 +160,7 @@ export function RecipientField({
           id={id}
           // biome-ignore lint/a11y/noAutofocus: a new email is written from its recipients.
           autoFocus={autoFocus}
+          placeholder={t.compose.recipientHint}
           value={typed}
           autoComplete="off"
           inputMode="email"

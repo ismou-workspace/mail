@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { type HtmlOptions, prepareHtml, textDocument } from '../src/features/reader/email-html';
+import { type HtmlOptions, prepareHtml } from '../src/features/reader/email-html';
 
 const options: HtmlOptions = {
   remote: false,
@@ -80,11 +80,5 @@ describe('the sender’s HTML', () => {
     expect(loadable(prepared(source, { remote: true }).html)).toBe(
       'data: blob: https://mail.test/logo https://mail.test/image',
     );
-  });
-
-  it('shows a text as text', () => {
-    const html = textDocument('<img src=x> https://example.com');
-    expect(html).toContain('&lt;img src=x&gt;');
-    expect(html).toContain('<a href="https://example.com"');
   });
 });

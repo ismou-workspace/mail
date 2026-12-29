@@ -1,5 +1,5 @@
 import type { Email } from '@ismou-workspace/mail-contracts';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import {
   ALL_PERMISSIONS,
@@ -26,10 +26,9 @@ function open(data: Partial<Email> = {}, options: Parameters<typeof renderMailAp
 const soon = new Date(Date.now() + 3 * 86_400_000).toISOString();
 
 describe('the reader', () => {
-  it('marks read what is opened, and shows its text in a sandbox without scripts', async () => {
+  it('marks read what is opened, and shows its text', async () => {
     const { app } = open({ unread: true });
-    const frame = await screen.findByTitle('The email');
-    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+    expect(await screen.findByText('Some text.')).toBeTruthy();
     await waitFor(() => expect(app.requests('PATCH', 'mail.email')).toHaveLength(1));
     expect(app.requests('PATCH', 'mail.email')[0]?.body).toEqual({ unread: false });
   });
@@ -44,8 +43,47 @@ describe('the reader', () => {
       mailboxes: [box],
       emails: [email(box, { unread: true })],
     });
-    expect(await screen.findByTitle('The email')).toBeTruthy();
+    expect(await screen.findByText('Some text.')).toBeTruthy();
     expect(app.requests('PATCH', 'mail.email')).toHaveLength(0);
+  });
+
+  it('shows a sent email as to its recipient, the time alone today, and no provider', async () => {
+    open({
+      from: { address: box.data.address, name: 'Ada' },
+      to: [{ address: 'grace@example.org', name: 'Grace' }],
+      date: new Date().toISOString(),
+      folders: ['sent'],
+    });
+    const head = within(await screen.findByRole('article'));
+    expect(head.getByText('Grace')).toBeTruthy();
+    expect(head.queryByText('Ada')).toBeNull();
+    expect(head.queryByText(/Today at/)).toBeNull();
+    expect(head.queryByText(/^via /)).toBeNull();
+  });
+
+  it('shows an HTML email in a sandbox without scripts', async () => {
+    const one = email(box);
+    renderMailApp({
+      mailboxes: [box],
+      emails: [one],
+      path: `/emails/${one.providerId}/${one.ownerId}/${one.id}`,
+      bodies: { [one.id]: { html: '<p>Hello</p>', text: null } },
+    });
+    const frame = await screen.findByTitle('The email');
+    expect(frame.getAttribute('sandbox')).not.toContain('allow-scripts');
+  });
+
+  it('shows a plain text as text, its addresses as links', async () => {
+    const one = email(box);
+    renderMailApp({
+      mailboxes: [box],
+      emails: [one],
+      path: `/emails/${one.providerId}/${one.ownerId}/${one.id}`,
+      bodies: { [one.id]: { html: null, text: 'See https://example.org/menu now' } },
+    });
+    const link = await screen.findByRole('link', { name: 'https://example.org/menu' });
+    expect(link.getAttribute('href')).toBe('https://example.org/menu');
+    expect(link.getAttribute('rel')).toContain('noopener');
   });
 
   it('says when the sender may not be who they claim, and leaves their pictures out', async () => {

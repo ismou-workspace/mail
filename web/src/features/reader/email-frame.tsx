@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 export interface EmailFrameProps {
-  /** The document to show: prepared by `prepareHtml` or `textDocument`. */
+  /** The document to show: prepared by `prepareHtml`. */
   html: string;
   title: string;
 }

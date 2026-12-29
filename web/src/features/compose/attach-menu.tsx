@@ -6,12 +6,7 @@ import {
 } from '@ismou-workspace/app-react';
 import { DRIVE_ITEM_TYPE_ID, DriveItemSchema } from '@ismou-workspace/drive-contracts';
 import { Button, Menu, type MenuItem } from '@ismou-workspace/ui';
-import {
-  CloudIcon,
-  DeviceMobileIcon,
-  MagnifyingGlassIcon,
-  PaperclipIcon,
-} from '@phosphor-icons/react';
+import { CloudIcon, DeviceMobileIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react';
 import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useMessages } from '../../translations';
@@ -74,11 +69,7 @@ export function AttachMenu({
       <Menu
         items={items}
         onOpenChange={setOpen}
-        trigger={
-          <Button size="small" icon={PaperclipIcon}>
-            {t.compose.attach}
-          </Button>
-        }
+        trigger={<Button icon={PlusIcon}>{t.compose.attach}</Button>}
       />
       <EntityPickerDialog
         open={picking}

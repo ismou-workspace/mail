@@ -84,8 +84,10 @@ export function SearchDialog({ search, onClose }: { search: string; onClose: () 
           submit();
         }}
       >
-        {person('from', t.reader.from)}
-        {person('to', t.reader.to)}
+        <div className="grid grid-cols-2 gap-4">
+          {person('from', t.reader.from)}
+          {person('to', t.reader.to)}
+        </div>
         <Field
           label={t.search.subject}
           value={form.subject}
@@ -97,17 +99,19 @@ export function SearchDialog({ search, onClose }: { search: string; onClose: () 
           value={form.words}
           onChange={(event) => change({ words: event.target.value })}
         />
-        <DatePicker
-          label={t.search.after}
-          value={dayOf(form.after)}
-          onChange={(day) => change({ after: written(day) })}
-        />
-        <DatePicker
-          label={t.search.before}
-          value={dayOf(form.before)}
-          onChange={(day) => change({ before: written(day) })}
-          {...(backwards && { error: t.search.backwards })}
-        />
+        <div className="grid grid-cols-2 gap-4">
+          <DatePicker
+            label={t.search.after}
+            value={dayOf(form.after)}
+            onChange={(day) => change({ after: written(day) })}
+          />
+          <DatePicker
+            label={t.search.before}
+            value={dayOf(form.before)}
+            onChange={(day) => change({ before: written(day) })}
+            {...(backwards && { error: t.search.backwards })}
+          />
+        </div>
         <Select
           label={t.search.folder}
           value={form.folder}

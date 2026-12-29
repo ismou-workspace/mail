@@ -46,7 +46,7 @@ export function useWho() {
     const all = [...email.data.to, ...email.data.cc, ...email.data.bcc];
     if (all.length === 0) return { name: t.list.noRecipient, address: '' };
     return {
-      name: t.list.toNames(all.map(displayName).join(', ')),
+      name: all.map(displayName).join(', '),
       address: all[0]?.address ?? '',
     };
   };

@@ -20,13 +20,18 @@ import { Unsubscribe } from './unsubscribe';
 /** How many recipients the line under the sender names. */
 const NAMED = 3;
 
+/** The addresses a mailbox sends from: its own and its aliases. */
+function addressesOf(mailbox: MailboxEntity | undefined): string[] {
+  return mailbox
+    ? [mailbox.data.address, ...mailbox.data.aliases.map((alias) => alias.address)]
+    : [];
+}
+
 /** Who an email was written to, as its head says it: "you and Grace", "… and 4 others". */
 function useRecipients(email: EmailEntity, mailbox: MailboxEntity | undefined) {
   const t = useMessages();
   const locale = useLocale();
-  const own = mailbox
-    ? [mailbox.data.address, ...mailbox.data.aliases.map((alias) => alias.address)]
-    : [];
+  const own = addressesOf(mailbox);
   const name = (one: MailAddress) =>
     own.some((address) => sameAddress(address, one.address)) ? t.reader.you : displayName(one);
   const list = (all: readonly MailAddress[]) => {
@@ -45,8 +50,6 @@ function useRecipients(email: EmailEntity, mailbox: MailboxEntity | undefined) {
 export interface EmailReaderProps {
   email: EmailEntity;
   mailbox: MailboxEntity | undefined;
-  /** Several mailboxes: each email says which one it came to. */
-  via: boolean;
   /** The buttons of the head. */
   actions?: ReactNode;
   /** Under the body: the reply in place. */
@@ -55,7 +58,7 @@ export interface EmailReaderProps {
 }
 
 /** One email: who and when, what to know, its files, its text. */
-export function EmailReader({ email, mailbox, via, actions, reply, onOpen }: EmailReaderProps) {
+export function EmailReader({ email, mailbox, actions, reply, onOpen }: EmailReaderProps) {
   const t = useMessages();
   const locale = useLocale();
   const dates = useMailDates();
@@ -67,7 +70,12 @@ export function EmailReader({ email, mailbox, via, actions, reply, onOpen }: Ema
   const { data } = email;
   const doubtful = isDoubtful(email);
   const sender = data.from?.address.toLowerCase() ?? '';
-  const own = data.draft || data.folders.includes('sent') || data.sending !== null;
+  // Written from one of the mailbox's own addresses: the head says to whom, not from whom.
+  const sentFrom =
+    sender !== '' && addressesOf(mailbox).some((address) => sameAddress(address, sender));
+  const own = data.draft || data.sending !== null || sentFrom;
+  // A mailbox of another provider says where it comes from.
+  const external = mailbox !== undefined && mailbox.data.source !== 'hosted';
   const images =
     shownImages ||
     preferences.remoteImages === 'always' ||
@@ -90,14 +98,14 @@ export function EmailReader({ email, mailbox, via, actions, reply, onOpen }: Ema
             mailbox={mailbox}
             person={person}
             own={own}
-            label={own ? t.list.toNames(name) : name}
+            label={name}
             details={details}
             onDetails={setDetails}
           >
-            {dates.capital(dates.moment(data.date))}
+            {dates.capital(dates.head(data.date))}
             {!own && recipients.to && `, ${t.reader.toLine(recipients.to)}`}
             {recipients.cc && `, ${t.reader.ccLine(recipients.cc)}`}
-            {via && mailbox && `, ${t.reader.via(mailbox.data.address)}`}
+            {external && mailbox && `, ${t.reader.via(mailbox.data.address)}`}
           </SenderMenu>
           {actions}
         </>
@@ -112,11 +120,6 @@ export function EmailReader({ email, mailbox, via, actions, reply, onOpen }: Ema
           {t.reader.everyone}
         </button>
       )}
-      {data.delivery?.state === 'waiting' && (
-        <p className="text-grey">
-          {t.reader.onItsWay(data.delivery.recipients.map((one) => one.address).join(', '))}
-        </p>
-      )}
       {sentBy && <p className="text-grey">{t.reader.sentBy(sentBy.name)}</p>}
       <ReaderNotices
         email={email}
@@ -126,8 +129,8 @@ export function EmailReader({ email, mailbox, via, actions, reply, onOpen }: Ema
         onAlwaysImages={() => void change({ imageSenders: { add: sender } })}
       />
       <InvitationCard email={email} mailbox={mailbox} />
-      <Attachments email={email} locale={locale} />
       <EmailBody body={body} />
+      <Attachments email={email} locale={locale} />
       <Unsubscribe email={email} />
       <Conversation email={email} mailbox={mailbox} onOpen={onOpen} />
       {reply}

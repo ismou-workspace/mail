@@ -13,12 +13,12 @@ import {
   DriveItemSchema,
 } from '@ismou-workspace/drive-contracts';
 import { Button, IconButton, List, Row } from '@ismou-workspace/ui';
-import { DownloadSimpleIcon, FolderSimplePlusIcon } from '@phosphor-icons/react';
+import { FolderSimplePlusIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useMessages } from '../../translations';
 import { attachmentUrl, type EmailEntity } from '../emails/use-emails';
 import { useFailure } from '../shell/use-failure';
-import { download, downloadAll, filesOf, kindOfFile } from './attachment-files';
+import { filesOf, kindOfFile } from './attachment-files';
 import { AttachmentViewer } from './attachment-viewer';
 
 type ReaderFile = ReturnType<typeof filesOf>[number];
@@ -114,41 +114,29 @@ export function Attachments({ email, locale }: { email: EmailEntity; locale: str
               }
               onOpen={() => setViewing(file.id)}
               actions={
-                <>
+                drive && !saved.has(file.id) ? (
                   <IconButton
-                    icon={DownloadSimpleIcon}
-                    label={t.reader.downloadFile(file.name)}
-                    onClick={() => download(attachmentUrl(email, file.id), file.name)}
+                    icon={FolderSimplePlusIcon}
+                    label={t.reader.saveToDrive(file.name)}
+                    onClick={() => void save(file)}
                   />
-                  {drive && !saved.has(file.id) && (
-                    <IconButton
-                      icon={FolderSimplePlusIcon}
-                      label={t.reader.saveToDrive(file.name)}
-                      onClick={() => void save(file)}
-                    />
-                  )}
-                </>
+                ) : undefined
               }
             />
           );
         })}
       </List>
-      {files.length > 1 && (
+      {files.length > 1 && drive && (
         <div className="mt-2 flex flex-wrap gap-2">
-          <Button size="small" icon={DownloadSimpleIcon} onClick={() => downloadAll(email)}>
-            {t.reader.downloadAll}
+          <Button
+            size="small"
+            icon={FolderSimplePlusIcon}
+            onClick={async () => {
+              for (const file of files) if (!saved.has(file.id)) await save(file);
+            }}
+          >
+            {t.reader.saveAll}
           </Button>
-          {drive && (
-            <Button
-              size="small"
-              icon={FolderSimplePlusIcon}
-              onClick={async () => {
-                for (const file of files) if (!saved.has(file.id)) await save(file);
-              }}
-            >
-              {t.reader.saveAll}
-            </Button>
-          )}
         </div>
       )}
       {viewing && (

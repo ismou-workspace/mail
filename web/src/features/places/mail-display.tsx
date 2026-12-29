@@ -93,7 +93,8 @@ export function useMailDisplay({
   extra = [],
 }: {
   mailboxes: readonly MailboxEntity[];
-  list: EmailList;
+  /** The list shown: none where no list is (the folders): no filters, no mark-all. */
+  list?: EmailList;
   /** Lines of other features: the advanced search. */
   extra?: MenuItem[];
 }) {
@@ -109,7 +110,7 @@ export function useMailDisplay({
   const unread = (mailbox: MailboxEntity) => mailbox.data.unread ?? 0;
   const count = (total: number) => (total > 0 ? { hint: t.display.unreadCount(total) } : {});
 
-  const allowed = filtersOf(place);
+  const allowed = list ? filtersOf(place) : [];
   const toggle = (filter: ListFilter) =>
     show(place, {
       only: only.includes(filter) ? only.filter((one) => one !== filter) : [...only, filter],
@@ -166,7 +167,7 @@ export function useMailDisplay({
       onSelect: () => setCompactRows(compact),
     })),
     ...(writable.length > 0 &&
-    list.emails.some((email) => email.data.unread) &&
+    list?.emails.some((email) => email.data.unread) &&
     place.id !== 'search'
       ? [
           'line' as const,
