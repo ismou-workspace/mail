@@ -5,10 +5,10 @@
   "version": "1.0.2",
   "icon": "icon.svg",
   "format": 1,
-  "platform": "1.0.1",
+  "platform": "1.2.0",
   "runtime": 1,
   "bundle": {
-    "url": "https://github.com/ismou-workspace/mail/releases/download/v1.0.1/ismou-mail-1.0.1.tar.gz",
-    "sha256": "cd08ca7ce0c926f2b442d71a40619ade10cb7fd4638c63e8c1118113225a096e"
+    "url": "https://github.com/ismou-workspace/mail/releases/download/v1.0.2/ismou-mail-1.0.2.tar.gz",
+    "sha256": "168f4d4f4515d3fb8f1612f011f9c88008eb88488c182cd564cbd8a6477e695f"
   }
 }
