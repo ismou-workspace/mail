@@ -1,6 +1,6 @@
 {
   "name": "@ismou-workspace/mail-contracts",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "The mail.mailbox, mail.email and mail.invitation entity types of Ismou's Mail app, the DTOs of its API (./api), and the composing of messages (./mime, server-side).",
   "license": "MIT",
   "type": "module",
